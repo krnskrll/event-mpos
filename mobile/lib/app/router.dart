@@ -6,7 +6,6 @@ import '../core/secure/device_storage.dart';
 import '../data/session/session.dart';
 import '../domain/staff.dart';
 import '../features/cart/cart_screen.dart';
-import '../features/customer/customer_screen.dart';
 import '../features/device/pair_screen.dart';
 import '../features/home/home_screen.dart';
 import '../features/orders/order_detail.dart';
@@ -56,7 +55,6 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       _route('/cart', (_) => const CartScreen()),
       _route('/scan', (_) => const BarcodeScanScreen()),
-      _route('/customer', (_) => const CustomerScreen()),
       _route('/order/:key', (s) => OrderDetailScreen(s.pathParameters['key']!)),
       _route('/receipt/:key', (s) => ReceiptScreen(s.pathParameters['key']!)),
       _route('/printer', (_) => const PrinterScreen()),

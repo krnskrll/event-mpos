@@ -84,6 +84,7 @@ class OrderRepository {
             promotionName: Value(priced.promotionName),
             staffId: Value(staffId),
             stockPlaceId: Value(place),
+            customerEmail: Value(cart.emailPromotionIds.isEmpty ? null : cart.email),
           ),
         );
     for (final line in lines) {

@@ -43,6 +43,7 @@ void main() {
             orderNumber: const Value(7),
             staffId: Value(budi.id),
             stockPlaceId: const Value('place-1'),
+            customerEmail: const Value('rina@gmail.com'),
           ),
         );
   });
@@ -63,6 +64,8 @@ void main() {
     ]);
     // 6c: the sale carries the place it sold from, even when it uploads late.
     expect((server.requests.first.data['stockPlaceId'], server.requests.first.data['stockKnown']), ('place-1', true));
+    // The checked email goes with the order; the server prices the email-only promotion again.
+    expect(server.requests.first.data['customer']['email'], 'rina@gmail.com');
 
     await (db.update(db.pendingOrders)).write(const PendingOrdersCompanion(status: Value('PENDING')));
     server.routes[_path] = (409, {});

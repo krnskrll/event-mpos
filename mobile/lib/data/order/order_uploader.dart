@@ -87,7 +87,12 @@ class OrderUploader {
         'api/me/events/${order.eventId}/orders',
         data: {
           'idempotencyKey': order.idempotencyKey,
-          'customer': {'name': order.customerName, 'qrCode': order.customerQr, 'tier': order.customerTier},
+          'customer': {
+            'name': order.customerName,
+            'qrCode': order.customerQr,
+            'tier': order.customerTier,
+            'email': order.customerEmail,
+          },
           'lines': jsonDecode(order.linesJson),
           'orderNumber': order.orderNumber,
           'clientCreatedAt': order.createdAt.toUtc().toIso8601String(),

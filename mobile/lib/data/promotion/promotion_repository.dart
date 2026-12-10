@@ -1,7 +1,10 @@
 import 'package:decimal/decimal.dart';
+import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/db/database.dart';
+import '../../core/network/api_client.dart';
+import '../../core/network/api_failure.dart';
 import '../../domain/promotion.dart';
 import '../session/session.dart';
 
@@ -16,6 +19,7 @@ final promotionsProvider = StreamProvider.autoDispose((ref) {
 Decimal? _decimal(double? value) => value == null ? null : Decimal.parse(value.toString());
 
 Promotion _toDomain(PromotionRow r) => Promotion(
+  id: r.id,
   name: r.name,
   type: PromotionType.values.asNameMap()[r.type.toLowerCase()] ?? PromotionType.percentage,
   percentOff: _decimal(r.percentOff),
@@ -26,4 +30,19 @@ Promotion _toDomain(PromotionRow r) => Promotion(
   startsAt: DateTime.tryParse(r.startsAt ?? ''),
   endsAt: DateTime.tryParse(r.endsAt ?? ''),
   priority: r.priority,
+  emailOnly: r.customers == 'EMAIL_LIST',
 );
+
+/// The online email check: which email-only promotions at [eventId] list [email]. Online only; the
+/// server checks again when the order arrives. Throws [ApiFailure].
+final emailCheckProvider = Provider<Future<Set<String>> Function(String eventId, String email)>((ref) {
+  final dio = ref.watch(dioProvider);
+  return (eventId, email) async {
+    try {
+      final data = (await dio.post('api/me/events/$eventId/promotions/email-check', data: {'email': email})).data;
+      return Set<String>.from(data['promotionIds'] ?? const []);
+    } on DioException catch (e) {
+      throw ApiFailure.from(e, 'Email check');
+    }
+  };
+});

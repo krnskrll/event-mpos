@@ -1221,6 +1221,16 @@ class $PromotionsTable extends Promotions with TableInfo<$PromotionsTable, Promo
     requiredDuringInsert: false,
     defaultValue: const Constant(0),
   );
+  static const VerificationMeta _customersMeta = const VerificationMeta('customers');
+  @override
+  late final GeneratedColumn<String> customers = GeneratedColumn<String>(
+    'customers',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('ALL'),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     eventId,
@@ -1236,6 +1246,7 @@ class $PromotionsTable extends Promotions with TableInfo<$PromotionsTable, Promo
     startsAt,
     endsAt,
     priority,
+    customers,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -1297,6 +1308,9 @@ class $PromotionsTable extends Promotions with TableInfo<$PromotionsTable, Promo
     if (data.containsKey('priority')) {
       context.handle(_priorityMeta, priority.isAcceptableOrUnknown(data['priority']!, _priorityMeta));
     }
+    if (data.containsKey('customers')) {
+      context.handle(_customersMeta, customers.isAcceptableOrUnknown(data['customers']!, _customersMeta));
+    }
     return context;
   }
 
@@ -1319,6 +1333,7 @@ class $PromotionsTable extends Promotions with TableInfo<$PromotionsTable, Promo
       startsAt: attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}starts_at']),
       endsAt: attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}ends_at']),
       priority: attachedDatabase.typeMapping.read(DriftSqlType.int, data['${effectivePrefix}priority'])!,
+      customers: attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}customers'])!,
     );
   }
 
@@ -1342,6 +1357,7 @@ class PromotionRow extends DataClass implements Insertable<PromotionRow> {
   final String? startsAt;
   final String? endsAt;
   final int priority;
+  final String customers;
   const PromotionRow({
     required this.eventId,
     required this.id,
@@ -1356,6 +1372,7 @@ class PromotionRow extends DataClass implements Insertable<PromotionRow> {
     this.startsAt,
     this.endsAt,
     required this.priority,
+    required this.customers,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -1385,6 +1402,7 @@ class PromotionRow extends DataClass implements Insertable<PromotionRow> {
       map['ends_at'] = Variable<String>(endsAt);
     }
     map['priority'] = Variable<int>(priority);
+    map['customers'] = Variable<String>(customers);
     return map;
   }
 
@@ -1403,6 +1421,7 @@ class PromotionRow extends DataClass implements Insertable<PromotionRow> {
       startsAt: startsAt == null && nullToAbsent ? const Value.absent() : Value(startsAt),
       endsAt: endsAt == null && nullToAbsent ? const Value.absent() : Value(endsAt),
       priority: Value(priority),
+      customers: Value(customers),
     );
   }
 
@@ -1422,6 +1441,7 @@ class PromotionRow extends DataClass implements Insertable<PromotionRow> {
       startsAt: serializer.fromJson<String?>(json['startsAt']),
       endsAt: serializer.fromJson<String?>(json['endsAt']),
       priority: serializer.fromJson<int>(json['priority']),
+      customers: serializer.fromJson<String>(json['customers']),
     );
   }
   @override
@@ -1441,6 +1461,7 @@ class PromotionRow extends DataClass implements Insertable<PromotionRow> {
       'startsAt': serializer.toJson<String?>(startsAt),
       'endsAt': serializer.toJson<String?>(endsAt),
       'priority': serializer.toJson<int>(priority),
+      'customers': serializer.toJson<String>(customers),
     };
   }
 
@@ -1458,6 +1479,7 @@ class PromotionRow extends DataClass implements Insertable<PromotionRow> {
     Value<String?> startsAt = const Value.absent(),
     Value<String?> endsAt = const Value.absent(),
     int? priority,
+    String? customers,
   }) => PromotionRow(
     eventId: eventId ?? this.eventId,
     id: id ?? this.id,
@@ -1472,6 +1494,7 @@ class PromotionRow extends DataClass implements Insertable<PromotionRow> {
     startsAt: startsAt.present ? startsAt.value : this.startsAt,
     endsAt: endsAt.present ? endsAt.value : this.endsAt,
     priority: priority ?? this.priority,
+    customers: customers ?? this.customers,
   );
   PromotionRow copyWithCompanion(PromotionsCompanion data) {
     return PromotionRow(
@@ -1488,6 +1511,7 @@ class PromotionRow extends DataClass implements Insertable<PromotionRow> {
       startsAt: data.startsAt.present ? data.startsAt.value : this.startsAt,
       endsAt: data.endsAt.present ? data.endsAt.value : this.endsAt,
       priority: data.priority.present ? data.priority.value : this.priority,
+      customers: data.customers.present ? data.customers.value : this.customers,
     );
   }
 
@@ -1506,7 +1530,8 @@ class PromotionRow extends DataClass implements Insertable<PromotionRow> {
           ..write('minSubtotal: $minSubtotal, ')
           ..write('startsAt: $startsAt, ')
           ..write('endsAt: $endsAt, ')
-          ..write('priority: $priority')
+          ..write('priority: $priority, ')
+          ..write('customers: $customers')
           ..write(')'))
         .toString();
   }
@@ -1526,6 +1551,7 @@ class PromotionRow extends DataClass implements Insertable<PromotionRow> {
     startsAt,
     endsAt,
     priority,
+    customers,
   );
   @override
   bool operator ==(Object other) =>
@@ -1543,7 +1569,8 @@ class PromotionRow extends DataClass implements Insertable<PromotionRow> {
           other.minSubtotal == this.minSubtotal &&
           other.startsAt == this.startsAt &&
           other.endsAt == this.endsAt &&
-          other.priority == this.priority);
+          other.priority == this.priority &&
+          other.customers == this.customers);
 }
 
 class PromotionsCompanion extends UpdateCompanion<PromotionRow> {
@@ -1560,6 +1587,7 @@ class PromotionsCompanion extends UpdateCompanion<PromotionRow> {
   final Value<String?> startsAt;
   final Value<String?> endsAt;
   final Value<int> priority;
+  final Value<String> customers;
   final Value<int> rowid;
   const PromotionsCompanion({
     this.eventId = const Value.absent(),
@@ -1575,6 +1603,7 @@ class PromotionsCompanion extends UpdateCompanion<PromotionRow> {
     this.startsAt = const Value.absent(),
     this.endsAt = const Value.absent(),
     this.priority = const Value.absent(),
+    this.customers = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   PromotionsCompanion.insert({
@@ -1591,6 +1620,7 @@ class PromotionsCompanion extends UpdateCompanion<PromotionRow> {
     this.startsAt = const Value.absent(),
     this.endsAt = const Value.absent(),
     this.priority = const Value.absent(),
+    this.customers = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : eventId = Value(eventId),
        id = Value(id),
@@ -1612,6 +1642,7 @@ class PromotionsCompanion extends UpdateCompanion<PromotionRow> {
     Expression<String>? startsAt,
     Expression<String>? endsAt,
     Expression<int>? priority,
+    Expression<String>? customers,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -1628,6 +1659,7 @@ class PromotionsCompanion extends UpdateCompanion<PromotionRow> {
       if (startsAt != null) 'starts_at': startsAt,
       if (endsAt != null) 'ends_at': endsAt,
       if (priority != null) 'priority': priority,
+      if (customers != null) 'customers': customers,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -1646,6 +1678,7 @@ class PromotionsCompanion extends UpdateCompanion<PromotionRow> {
     Value<String?>? startsAt,
     Value<String?>? endsAt,
     Value<int>? priority,
+    Value<String>? customers,
     Value<int>? rowid,
   }) {
     return PromotionsCompanion(
@@ -1662,6 +1695,7 @@ class PromotionsCompanion extends UpdateCompanion<PromotionRow> {
       startsAt: startsAt ?? this.startsAt,
       endsAt: endsAt ?? this.endsAt,
       priority: priority ?? this.priority,
+      customers: customers ?? this.customers,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -1708,6 +1742,9 @@ class PromotionsCompanion extends UpdateCompanion<PromotionRow> {
     if (priority.present) {
       map['priority'] = Variable<int>(priority.value);
     }
+    if (customers.present) {
+      map['customers'] = Variable<String>(customers.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -1730,6 +1767,7 @@ class PromotionsCompanion extends UpdateCompanion<PromotionRow> {
           ..write('startsAt: $startsAt, ')
           ..write('endsAt: $endsAt, ')
           ..write('priority: $priority, ')
+          ..write('customers: $customers, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -1921,6 +1959,15 @@ class $PendingOrdersTable extends PendingOrders with TableInfo<$PendingOrdersTab
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _customerEmailMeta = const VerificationMeta('customerEmail');
+  @override
+  late final GeneratedColumn<String> customerEmail = GeneratedColumn<String>(
+    'customer_email',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     idempotencyKey,
@@ -1943,6 +1990,7 @@ class $PendingOrdersTable extends PendingOrders with TableInfo<$PendingOrdersTab
     promotionName,
     staffId,
     stockPlaceId,
+    customerEmail,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -2037,6 +2085,12 @@ class $PendingOrdersTable extends PendingOrders with TableInfo<$PendingOrdersTab
     if (data.containsKey('stock_place_id')) {
       context.handle(_stockPlaceIdMeta, stockPlaceId.isAcceptableOrUnknown(data['stock_place_id']!, _stockPlaceIdMeta));
     }
+    if (data.containsKey('customer_email')) {
+      context.handle(
+        _customerEmailMeta,
+        customerEmail.isAcceptableOrUnknown(data['customer_email']!, _customerEmailMeta),
+      );
+    }
     return context;
   }
 
@@ -2072,6 +2126,7 @@ class $PendingOrdersTable extends PendingOrders with TableInfo<$PendingOrdersTab
       promotionName: attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}promotion_name']),
       staffId: attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}staff_id']),
       stockPlaceId: attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}stock_place_id']),
+      customerEmail: attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}customer_email']),
     );
   }
 
@@ -2102,6 +2157,7 @@ class PendingOrderRow extends DataClass implements Insertable<PendingOrderRow> {
   final String? promotionName;
   final String? staffId;
   final String? stockPlaceId;
+  final String? customerEmail;
   const PendingOrderRow({
     required this.idempotencyKey,
     required this.eventId,
@@ -2123,6 +2179,7 @@ class PendingOrderRow extends DataClass implements Insertable<PendingOrderRow> {
     this.promotionName,
     this.staffId,
     this.stockPlaceId,
+    this.customerEmail,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -2175,6 +2232,9 @@ class PendingOrderRow extends DataClass implements Insertable<PendingOrderRow> {
     if (!nullToAbsent || stockPlaceId != null) {
       map['stock_place_id'] = Variable<String>(stockPlaceId);
     }
+    if (!nullToAbsent || customerEmail != null) {
+      map['customer_email'] = Variable<String>(customerEmail);
+    }
     return map;
   }
 
@@ -2200,6 +2260,7 @@ class PendingOrderRow extends DataClass implements Insertable<PendingOrderRow> {
       promotionName: promotionName == null && nullToAbsent ? const Value.absent() : Value(promotionName),
       staffId: staffId == null && nullToAbsent ? const Value.absent() : Value(staffId),
       stockPlaceId: stockPlaceId == null && nullToAbsent ? const Value.absent() : Value(stockPlaceId),
+      customerEmail: customerEmail == null && nullToAbsent ? const Value.absent() : Value(customerEmail),
     );
   }
 
@@ -2226,6 +2287,7 @@ class PendingOrderRow extends DataClass implements Insertable<PendingOrderRow> {
       promotionName: serializer.fromJson<String?>(json['promotionName']),
       staffId: serializer.fromJson<String?>(json['staffId']),
       stockPlaceId: serializer.fromJson<String?>(json['stockPlaceId']),
+      customerEmail: serializer.fromJson<String?>(json['customerEmail']),
     );
   }
   @override
@@ -2252,6 +2314,7 @@ class PendingOrderRow extends DataClass implements Insertable<PendingOrderRow> {
       'promotionName': serializer.toJson<String?>(promotionName),
       'staffId': serializer.toJson<String?>(staffId),
       'stockPlaceId': serializer.toJson<String?>(stockPlaceId),
+      'customerEmail': serializer.toJson<String?>(customerEmail),
     };
   }
 
@@ -2276,6 +2339,7 @@ class PendingOrderRow extends DataClass implements Insertable<PendingOrderRow> {
     Value<String?> promotionName = const Value.absent(),
     Value<String?> staffId = const Value.absent(),
     Value<String?> stockPlaceId = const Value.absent(),
+    Value<String?> customerEmail = const Value.absent(),
   }) => PendingOrderRow(
     idempotencyKey: idempotencyKey ?? this.idempotencyKey,
     eventId: eventId ?? this.eventId,
@@ -2297,6 +2361,7 @@ class PendingOrderRow extends DataClass implements Insertable<PendingOrderRow> {
     promotionName: promotionName.present ? promotionName.value : this.promotionName,
     staffId: staffId.present ? staffId.value : this.staffId,
     stockPlaceId: stockPlaceId.present ? stockPlaceId.value : this.stockPlaceId,
+    customerEmail: customerEmail.present ? customerEmail.value : this.customerEmail,
   );
   PendingOrderRow copyWithCompanion(PendingOrdersCompanion data) {
     return PendingOrderRow(
@@ -2320,6 +2385,7 @@ class PendingOrderRow extends DataClass implements Insertable<PendingOrderRow> {
       promotionName: data.promotionName.present ? data.promotionName.value : this.promotionName,
       staffId: data.staffId.present ? data.staffId.value : this.staffId,
       stockPlaceId: data.stockPlaceId.present ? data.stockPlaceId.value : this.stockPlaceId,
+      customerEmail: data.customerEmail.present ? data.customerEmail.value : this.customerEmail,
     );
   }
 
@@ -2345,13 +2411,14 @@ class PendingOrderRow extends DataClass implements Insertable<PendingOrderRow> {
           ..write('discount: $discount, ')
           ..write('promotionName: $promotionName, ')
           ..write('staffId: $staffId, ')
-          ..write('stockPlaceId: $stockPlaceId')
+          ..write('stockPlaceId: $stockPlaceId, ')
+          ..write('customerEmail: $customerEmail')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(
+  int get hashCode => Object.hashAll([
     idempotencyKey,
     eventId,
     customerName,
@@ -2372,7 +2439,8 @@ class PendingOrderRow extends DataClass implements Insertable<PendingOrderRow> {
     promotionName,
     staffId,
     stockPlaceId,
-  );
+    customerEmail,
+  ]);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -2396,7 +2464,8 @@ class PendingOrderRow extends DataClass implements Insertable<PendingOrderRow> {
           other.discount == this.discount &&
           other.promotionName == this.promotionName &&
           other.staffId == this.staffId &&
-          other.stockPlaceId == this.stockPlaceId);
+          other.stockPlaceId == this.stockPlaceId &&
+          other.customerEmail == this.customerEmail);
 }
 
 class PendingOrdersCompanion extends UpdateCompanion<PendingOrderRow> {
@@ -2420,6 +2489,7 @@ class PendingOrdersCompanion extends UpdateCompanion<PendingOrderRow> {
   final Value<String?> promotionName;
   final Value<String?> staffId;
   final Value<String?> stockPlaceId;
+  final Value<String?> customerEmail;
   final Value<int> rowid;
   const PendingOrdersCompanion({
     this.idempotencyKey = const Value.absent(),
@@ -2442,6 +2512,7 @@ class PendingOrdersCompanion extends UpdateCompanion<PendingOrderRow> {
     this.promotionName = const Value.absent(),
     this.staffId = const Value.absent(),
     this.stockPlaceId = const Value.absent(),
+    this.customerEmail = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   PendingOrdersCompanion.insert({
@@ -2465,6 +2536,7 @@ class PendingOrdersCompanion extends UpdateCompanion<PendingOrderRow> {
     this.promotionName = const Value.absent(),
     this.staffId = const Value.absent(),
     this.stockPlaceId = const Value.absent(),
+    this.customerEmail = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : idempotencyKey = Value(idempotencyKey),
        eventId = Value(eventId),
@@ -2493,6 +2565,7 @@ class PendingOrdersCompanion extends UpdateCompanion<PendingOrderRow> {
     Expression<String>? promotionName,
     Expression<String>? staffId,
     Expression<String>? stockPlaceId,
+    Expression<String>? customerEmail,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -2516,6 +2589,7 @@ class PendingOrdersCompanion extends UpdateCompanion<PendingOrderRow> {
       if (promotionName != null) 'promotion_name': promotionName,
       if (staffId != null) 'staff_id': staffId,
       if (stockPlaceId != null) 'stock_place_id': stockPlaceId,
+      if (customerEmail != null) 'customer_email': customerEmail,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -2541,6 +2615,7 @@ class PendingOrdersCompanion extends UpdateCompanion<PendingOrderRow> {
     Value<String?>? promotionName,
     Value<String?>? staffId,
     Value<String?>? stockPlaceId,
+    Value<String?>? customerEmail,
     Value<int>? rowid,
   }) {
     return PendingOrdersCompanion(
@@ -2564,6 +2639,7 @@ class PendingOrdersCompanion extends UpdateCompanion<PendingOrderRow> {
       promotionName: promotionName ?? this.promotionName,
       staffId: staffId ?? this.staffId,
       stockPlaceId: stockPlaceId ?? this.stockPlaceId,
+      customerEmail: customerEmail ?? this.customerEmail,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -2631,6 +2707,9 @@ class PendingOrdersCompanion extends UpdateCompanion<PendingOrderRow> {
     if (stockPlaceId.present) {
       map['stock_place_id'] = Variable<String>(stockPlaceId.value);
     }
+    if (customerEmail.present) {
+      map['customer_email'] = Variable<String>(customerEmail.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -2660,6 +2739,7 @@ class PendingOrdersCompanion extends UpdateCompanion<PendingOrderRow> {
           ..write('promotionName: $promotionName, ')
           ..write('staffId: $staffId, ')
           ..write('stockPlaceId: $stockPlaceId, ')
+          ..write('customerEmail: $customerEmail, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -4952,6 +5032,7 @@ typedef $$PromotionsTableCreateCompanionBuilder = PromotionsCompanion Function({
   Value<String?> startsAt,
   Value<String?> endsAt,
   Value<int> priority,
+  Value<String> customers,
   Value<int> rowid,
 });
 typedef $$PromotionsTableUpdateCompanionBuilder = PromotionsCompanion Function({
@@ -4968,6 +5049,7 @@ typedef $$PromotionsTableUpdateCompanionBuilder = PromotionsCompanion Function({
   Value<String?> startsAt,
   Value<String?> endsAt,
   Value<int> priority,
+  Value<String> customers,
   Value<int> rowid,
 });
 
@@ -5014,6 +5096,9 @@ class $$PromotionsTableFilterComposer extends Composer<_$AppDatabase, $Promotion
 
   ColumnFilters<int> get priority =>
       $composableBuilder(column: $table.priority, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get customers =>
+      $composableBuilder(column: $table.customers, builder: (column) => ColumnFilters(column));
 }
 
 class $$PromotionsTableOrderingComposer extends Composer<_$AppDatabase, $PromotionsTable> {
@@ -5061,6 +5146,9 @@ class $$PromotionsTableOrderingComposer extends Composer<_$AppDatabase, $Promoti
 
   ColumnOrderings<int> get priority =>
       $composableBuilder(column: $table.priority, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get customers =>
+      $composableBuilder(column: $table.customers, builder: (column) => ColumnOrderings(column));
 }
 
 class $$PromotionsTableAnnotationComposer extends Composer<_$AppDatabase, $PromotionsTable> {
@@ -5097,6 +5185,8 @@ class $$PromotionsTableAnnotationComposer extends Composer<_$AppDatabase, $Promo
   GeneratedColumn<String> get endsAt => $composableBuilder(column: $table.endsAt, builder: (column) => column);
 
   GeneratedColumn<int> get priority => $composableBuilder(column: $table.priority, builder: (column) => column);
+
+  GeneratedColumn<String> get customers => $composableBuilder(column: $table.customers, builder: (column) => column);
 }
 
 class $$PromotionsTableTableManager
@@ -5137,6 +5227,7 @@ class $$PromotionsTableTableManager
                 Value<String?> startsAt = const Value.absent(),
                 Value<String?> endsAt = const Value.absent(),
                 Value<int> priority = const Value.absent(),
+                Value<String> customers = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => PromotionsCompanion(
                 eventId: eventId,
@@ -5152,6 +5243,7 @@ class $$PromotionsTableTableManager
                 startsAt: startsAt,
                 endsAt: endsAt,
                 priority: priority,
+                customers: customers,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -5169,6 +5261,7 @@ class $$PromotionsTableTableManager
                 Value<String?> startsAt = const Value.absent(),
                 Value<String?> endsAt = const Value.absent(),
                 Value<int> priority = const Value.absent(),
+                Value<String> customers = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => PromotionsCompanion.insert(
                 eventId: eventId,
@@ -5184,6 +5277,7 @@ class $$PromotionsTableTableManager
                 startsAt: startsAt,
                 endsAt: endsAt,
                 priority: priority,
+                customers: customers,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -5234,6 +5328,7 @@ typedef $$PendingOrdersTableCreateCompanionBuilder = PendingOrdersCompanion Func
   Value<String?> promotionName,
   Value<String?> staffId,
   Value<String?> stockPlaceId,
+  Value<String?> customerEmail,
   Value<int> rowid,
 });
 typedef $$PendingOrdersTableUpdateCompanionBuilder = PendingOrdersCompanion Function({
@@ -5257,6 +5352,7 @@ typedef $$PendingOrdersTableUpdateCompanionBuilder = PendingOrdersCompanion Func
   Value<String?> promotionName,
   Value<String?> staffId,
   Value<String?> stockPlaceId,
+  Value<String?> customerEmail,
   Value<int> rowid,
 });
 
@@ -5327,6 +5423,9 @@ class $$PendingOrdersTableFilterComposer extends Composer<_$AppDatabase, $Pendin
 
   ColumnFilters<String> get stockPlaceId =>
       $composableBuilder(column: $table.stockPlaceId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get customerEmail =>
+      $composableBuilder(column: $table.customerEmail, builder: (column) => ColumnFilters(column));
 }
 
 class $$PendingOrdersTableOrderingComposer extends Composer<_$AppDatabase, $PendingOrdersTable> {
@@ -5396,6 +5495,9 @@ class $$PendingOrdersTableOrderingComposer extends Composer<_$AppDatabase, $Pend
 
   ColumnOrderings<String> get stockPlaceId =>
       $composableBuilder(column: $table.stockPlaceId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get customerEmail =>
+      $composableBuilder(column: $table.customerEmail, builder: (column) => ColumnOrderings(column));
 }
 
 class $$PendingOrdersTableAnnotationComposer extends Composer<_$AppDatabase, $PendingOrdersTable> {
@@ -5454,6 +5556,9 @@ class $$PendingOrdersTableAnnotationComposer extends Composer<_$AppDatabase, $Pe
 
   GeneratedColumn<String> get stockPlaceId =>
       $composableBuilder(column: $table.stockPlaceId, builder: (column) => column);
+
+  GeneratedColumn<String> get customerEmail =>
+      $composableBuilder(column: $table.customerEmail, builder: (column) => column);
 }
 
 class $$PendingOrdersTableTableManager
@@ -5501,6 +5606,7 @@ class $$PendingOrdersTableTableManager
                 Value<String?> promotionName = const Value.absent(),
                 Value<String?> staffId = const Value.absent(),
                 Value<String?> stockPlaceId = const Value.absent(),
+                Value<String?> customerEmail = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => PendingOrdersCompanion(
                 idempotencyKey: idempotencyKey,
@@ -5523,6 +5629,7 @@ class $$PendingOrdersTableTableManager
                 promotionName: promotionName,
                 staffId: staffId,
                 stockPlaceId: stockPlaceId,
+                customerEmail: customerEmail,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -5547,6 +5654,7 @@ class $$PendingOrdersTableTableManager
                 Value<String?> promotionName = const Value.absent(),
                 Value<String?> staffId = const Value.absent(),
                 Value<String?> stockPlaceId = const Value.absent(),
+                Value<String?> customerEmail = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => PendingOrdersCompanion.insert(
                 idempotencyKey: idempotencyKey,
@@ -5569,6 +5677,7 @@ class $$PendingOrdersTableTableManager
                 promotionName: promotionName,
                 staffId: staffId,
                 stockPlaceId: stockPlaceId,
+                customerEmail: customerEmail,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
