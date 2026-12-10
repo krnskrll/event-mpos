@@ -286,6 +286,44 @@ paths:
         '401': { description: Missing or invalid service token, content: { application/json: { schema: { $ref: '../components/schemas.yml#/components/schemas/ErrorResponse' } } } }
         '400': { description: Invalid request, content: { application/json: { schema: { $ref: '../components/schemas.yml#/components/schemas/ErrorResponse' } } } }
         '404': { description: Not found, content: { application/json: { schema: { $ref: '../components/schemas.yml#/components/schemas/ErrorResponse' } } } }
+  /api/backoffice/promotions/{id}/emails:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    put:
+      tags: [backoffice]
+      operationId: setPromotionEmails
+      summary: "Replace an email-only promotion's list with the uploaded lines"
+      security: [{ serviceToken: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '../components/schemas.yml#/components/schemas/EmailListRequest' } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '../components/schemas.yml#/components/schemas/EmailListResult' } } } }
+        '400': { description: More than 50,000 lines, content: { application/json: { schema: { $ref: '../components/schemas.yml#/components/schemas/ErrorResponse' } } } }
+        '401': { description: Missing or invalid service token, content: { application/json: { schema: { $ref: '../components/schemas.yml#/components/schemas/ErrorResponse' } } } }
+        '404': { description: Not found, content: { application/json: { schema: { $ref: '../components/schemas.yml#/components/schemas/ErrorResponse' } } } }
+    delete:
+      tags: [backoffice]
+      operationId: clearPromotionEmails
+      summary: "Empty the promotion's email list"
+      security: [{ serviceToken: [] }]
+      responses:
+        '204': { description: Emptied }
+        '401': { description: Missing or invalid service token, content: { application/json: { schema: { $ref: '../components/schemas.yml#/components/schemas/ErrorResponse' } } } }
+        '404': { description: Not found, content: { application/json: { schema: { $ref: '../components/schemas.yml#/components/schemas/ErrorResponse' } } } }
+  /api/backoffice/promotions/{id}/emails/check:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+      - { name: email, in: query, required: true, schema: { type: string } }
+    get:
+      tags: [backoffice]
+      operationId: checkPromotionEmail
+      summary: "Is this email on the promotion's list"
+      security: [{ serviceToken: [] }]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, required: [registered], properties: { registered: { type: boolean } } } } } }
+        '401': { description: Missing or invalid service token, content: { application/json: { schema: { $ref: '../components/schemas.yml#/components/schemas/ErrorResponse' } } } }
+        '404': { description: Not found, content: { application/json: { schema: { $ref: '../components/schemas.yml#/components/schemas/ErrorResponse' } } } }
   /api/backoffice/promotions/{id}:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string } }

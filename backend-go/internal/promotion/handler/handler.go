@@ -102,3 +102,45 @@ func reply(c *gin.Context, status int) func(any, error) {
 		c.JSON(status, v)
 	}
 }
+
+// SetEmails replaces an email-only promotion's list with the uploaded lines.
+func (h *Handler) SetEmails(c *gin.Context) {
+	id, ok := promotionID(c)
+	if !ok {
+		return
+	}
+	var req iface.EmailListRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		common.AbortError(c, http.StatusBadRequest, common.BindingMessage(err))
+		return
+	}
+	reply(c, http.StatusOK)(h.svc.SetEmails(authiface.StoreOf(c), id, req.Lines))
+}
+
+func (h *Handler) ClearEmails(c *gin.Context) {
+	if id, ok := promotionID(c); ok {
+		if err := h.svc.ClearEmails(authiface.StoreOf(c), id); err != nil {
+			common.Fail(c, err)
+			return
+		}
+		c.Status(http.StatusNoContent)
+	}
+}
+
+// CheckEmail answers whether ?email= is on the promotion's list.
+func (h *Handler) CheckEmail(c *gin.Context) {
+	if id, ok := promotionID(c); ok {
+		found, err := h.svc.HasEmail(authiface.StoreOf(c), id, c.Query("email"))
+		reply(c, http.StatusOK)(gin.H{"registered": found}, err)
+	}
+}
+
+// DeviceCheckEmail is the cashier app's online email check at its location.
+func (h *Handler) DeviceCheckEmail(c *gin.Context) {
+	var req iface.EmailCheckRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		common.AbortError(c, http.StatusBadRequest, common.BindingMessage(err))
+		return
+	}
+	reply(c, http.StatusOK)(h.svc.CheckEmail(uuid.MustParse(c.Param("eventId")), req.Email))
+}

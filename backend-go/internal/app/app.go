@@ -187,6 +187,7 @@ func (a *App) routes(cfg *config.Config) *gin.Engine {
 		me.GET("/events/:eventId/stock-levels", meHandler.StockLevels)
 		me.POST("/events/:eventId/orders", meHandler.SubmitOrder)
 		me.POST("/events/:eventId/number-blocks", meHandler.IssueNumberBlock)
+		me.POST("/events/:eventId/promotions/email-check", promotionHandler.DeviceCheckEmail)
 		me.POST("/orders/:orderId/receipts", devicehandler.RequireStaff, meHandler.LogReceipt)
 		me.POST("/orders/:orderId/cancel", devicehandler.RequireStaff, warehouseOrderHandler.CashierCancel)
 		// Pickup board: any staff on the location's devices.
@@ -223,6 +224,9 @@ func (a *App) routes(cfg *config.Config) *gin.Engine {
 		back.GET("/promotions/:id", promotionHandler.StoreGet)
 		back.PUT("/promotions/:id", promotionHandler.StoreUpdate)
 		back.DELETE("/promotions/:id", promotionHandler.Delete)
+		back.PUT("/promotions/:id/emails", promotionHandler.SetEmails)
+		back.DELETE("/promotions/:id/emails", promotionHandler.ClearEmails)
+		back.GET("/promotions/:id/emails/check", promotionHandler.CheckEmail)
 		back.GET("/members", memberHandler.StoreList)
 		back.GET("/members/sync", memberSyncHandler.Status)
 		back.POST("/members/sync", memberSyncHandler.SyncNow)

@@ -21,6 +21,7 @@ type Order struct {
 	ReferenceID    string            `gorm:"column:reference_id;not null"`
 	CustomerName   string            `gorm:"column:customer_name;not null"`
 	CustomerQr     *string           `gorm:"column:customer_qr"`
+	CustomerEmail  *string           `gorm:"column:customer_email"`
 	CustomerTier   *string           `gorm:"column:customer_tier"`
 	Subtotal       decimal.Decimal   `gorm:"type:bigint;not null"`
 	Discount       decimal.Decimal   `gorm:"type:bigint;not null"`

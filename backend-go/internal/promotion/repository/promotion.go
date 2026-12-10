@@ -29,6 +29,7 @@ type Promotion struct {
 	EndsAt      *time.Time           `gorm:"column:ends_at"`
 	Active      bool                 `gorm:"not null"`
 	Priority    int                  `gorm:"not null"`
+	Customers   iface.CustomerRule   `gorm:"type:varchar(16);not null;default:ALL"`
 	UpdatedAt   time.Time            `gorm:"column:updated_at;not null"`
 	// productIDs are the items the engine matches: Items, or the category's items.
 	productIDs []uuid.UUID
@@ -39,8 +40,15 @@ type PromotionItem struct {
 	ItemID      uuid.UUID `gorm:"column:item_id;type:uuid;primaryKey"`
 }
 
-func (Promotion) TableName() string     { return "promotions" }
-func (PromotionItem) TableName() string { return "pos_promotion_items" }
+// PromotionEmail is one email on an email-only promotion's list (stored trimmed and lower-cased).
+type PromotionEmail struct {
+	PromotionID uuid.UUID `gorm:"column:promotion_id;type:uuid;primaryKey"`
+	Email       string    `gorm:"primaryKey"`
+}
+
+func (Promotion) TableName() string      { return "promotions" }
+func (PromotionEmail) TableName() string { return "pos_promotion_emails" }
+func (PromotionItem) TableName() string  { return "pos_promotion_items" }
 
 func (p *Promotion) BeforeCreate(_ *gorm.DB) error {
 	if p.ID == uuid.Nil {
@@ -74,7 +82,7 @@ func (p *Promotion) ToResponse() iface.PromotionResponse {
 		ID: p.ID, LocationID: p.EventID, CategoryID: p.CategoryID, Name: p.Name, Type: p.Type,
 		PercentOff: p.PercentOff, AmountOff: p.AmountOff, Scope: p.Scope,
 		ProductIDs: p.ItemIDs(), MinQty: p.MinQty, MinSubtotal: p.MinSubtotal,
-		StartsAt: p.StartsAt, EndsAt: p.EndsAt, Active: p.Active, Priority: p.Priority,
+		StartsAt: p.StartsAt, EndsAt: p.EndsAt, Active: p.Active, Priority: p.Priority, Customers: p.Customers,
 	}
 }
 
@@ -83,6 +91,6 @@ func (p *Promotion) ToSnapshotDto() iface.PromotionSnapshotDto {
 		ID: p.ID, Name: p.Name, Type: p.Type,
 		PercentOff: p.PercentOff, AmountOff: p.AmountOff, Scope: p.Scope,
 		ProductIDs: p.ProductIDs(), MinQty: p.MinQty, MinSubtotal: p.MinSubtotal,
-		StartsAt: p.StartsAt, EndsAt: p.EndsAt, Priority: p.Priority,
+		StartsAt: p.StartsAt, EndsAt: p.EndsAt, Priority: p.Priority, Customers: p.Customers,
 	}
 }

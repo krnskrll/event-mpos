@@ -64,6 +64,8 @@ type CustomerInfo struct {
 	Name   string  `json:"name" binding:"required"`
 	QRCode *string `json:"qrCode"`
 	Tier   *string `json:"tier"`
+	// Email unlocks an email-only promotion when it is on that promotion's list.
+	Email *string `json:"email"`
 }
 
 type OrderLineRequest struct {

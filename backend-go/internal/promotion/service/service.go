@@ -42,9 +42,15 @@ func (s *Service) List(storeID uuid.UUID, locationID *uuid.UUID) ([]iface.Promot
 	if err := q.Order("active DESC, priority DESC, name").Find(&promos).Error; err != nil {
 		return nil, err
 	}
+	counts, err := s.emailCounts()
+	if err != nil {
+		return nil, err
+	}
 	out := make([]iface.PromotionResponse, 0, len(promos))
 	for i := range promos {
-		out = append(out, promos[i].ToResponse())
+		r := promos[i].ToResponse()
+		r.EmailCount = counts[r.ID]
+		out = append(out, r)
 	}
 	return out, nil
 }
@@ -54,8 +60,16 @@ func (s *Service) Get(storeID, id uuid.UUID) (*iface.PromotionResponse, error) {
 	if err != nil {
 		return nil, err
 	}
+	return s.response(p)
+}
+
+// response adds the size of the promotion's email list.
+func (s *Service) response(p *repository.Promotion) (*iface.PromotionResponse, error) {
 	resp := p.ToResponse()
-	return &resp, nil
+	var n int64
+	err := s.db.Model(&repository.PromotionEmail{}).Where("promotion_id = ?", p.ID).Count(&n).Error
+	resp.EmailCount = int(n)
+	return &resp, err
 }
 
 func (s *Service) find(storeID, id uuid.UUID) (*repository.Promotion, error) {
@@ -110,9 +124,12 @@ func (s *Service) categories(storeID uuid.UUID) (map[uuid.UUID][]uuid.UUID, erro
 
 // BestFor evaluates the active promotions for an event against a cart and returns the single best
 // applied promotion (or nil). Shared by the quote endpoint and order submission.
-func (s *Service) BestFor(eventID uuid.UUID, cart []iface.CartLine, now time.Time) (*iface.Applied, error) {
+func (s *Service) BestFor(eventID uuid.UUID, cart []iface.CartLine, now time.Time, email string) (*iface.Applied, error) {
 	promos, err := s.atLocation(eventID, true)
 	if err != nil {
+		return nil, err
+	}
+	if promos, err = s.forEmail(promos, email); err != nil {
 		return nil, err
 	}
 	best := BestPromotion(cart, promos, now)
@@ -154,7 +171,7 @@ func (s *Service) Fingerprint(eventID uuid.UUID) (string, error) {
 		parts = append(parts, strings.Join([]string{
 			p.ID.String(), p.Name, string(p.Type), string(p.Scope), strings.Join(ids, "|"),
 			decStr(p.PercentOff), decStr(p.AmountOff), intStr(p.MinQty), decStr(p.MinSubtotal),
-			strconv.FormatBool(p.Active), timeStr(p.StartsAt), timeStr(p.EndsAt), strconv.Itoa(p.Priority),
+			strconv.FormatBool(p.Active), timeStr(p.StartsAt), timeStr(p.EndsAt), strconv.Itoa(p.Priority), string(p.Customers),
 		}, ":"))
 	}
 	return strings.Join(parts, ","), nil
@@ -199,8 +216,7 @@ func (s *Service) save(promo *repository.Promotion, req iface.PromotionRequest) 
 	if err != nil {
 		return nil, err
 	}
-	resp := promo.ToResponse()
-	return &resp, nil
+	return s.response(promo)
 }
 
 func (s *Service) Delete(storeID, id uuid.UUID) error {
@@ -234,6 +250,9 @@ func (s *Service) Quote(eventID uuid.UUID, lines []iface.QuoteLine) (*iface.Quot
 
 	promos, err := s.atLocation(eventID, true)
 	if err != nil {
+		return nil, err
+	}
+	if promos, err = s.forEmail(promos, ""); err != nil {
 		return nil, err
 	}
 	applied := BestPromotion(cart, promos, time.Now())
@@ -316,6 +335,9 @@ func validate(req iface.PromotionRequest) error {
 	default:
 		return bad("type must be one of PERCENTAGE, FIXED, BUNDLE")
 	}
+	if req.Customers != nil && *req.Customers != iface.CustomersAll && *req.Customers != iface.CustomersEmailList {
+		return bad("customers must be ALL or EMAIL_LIST")
+	}
 	if req.StartsAt != nil && req.EndsAt != nil && !req.EndsAt.After(*req.StartsAt) {
 		return bad("endsAt must be after startsAt")
 	}
@@ -339,6 +361,10 @@ func applyReq(promo *repository.Promotion, req iface.PromotionRequest) {
 	promo.Scope = iface.ScopeAll
 	if req.Scope != nil {
 		promo.Scope = *req.Scope
+	}
+	promo.Customers = iface.CustomersAll
+	if req.Customers != nil {
+		promo.Customers = *req.Customers
 	}
 	promo.Items = nil
 	seen := map[uuid.UUID]bool{}
