@@ -8,9 +8,10 @@ import '../../core/connectivity.dart';
 import '../../core/format/money.dart';
 import '../../data/cart/cart_notifier.dart';
 import '../../data/order/order_repository.dart';
+import '../../data/promotion/promotion_repository.dart';
 import '../../data/session/session.dart';
 import '../../domain/cart.dart';
-import '../../domain/customer.dart';
+import '../../domain/promotion.dart';
 import '../../domain/receipt.dart';
 import 'draft_dialogs.dart';
 
@@ -82,6 +83,7 @@ class _OrderPanelState extends ConsumerState<OrderPanel> {
     final drafts = ref.watch(draftsProvider).value?.length ?? 0;
     final notifier = ref.read(cartProvider.notifier);
     final online = ref.isOnline;
+    final promotions = ref.watch(promotionsProvider).value ?? const <Promotion>[];
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -115,7 +117,7 @@ class _OrderPanelState extends ConsumerState<OrderPanel> {
           ],
         ),
         const SizedBox(height: 14),
-        _CustomerCard(cart.customer),
+        if (promotions.any((p) => p.emailOnly)) _EmailCard(promotions),
         Expanded(
           child: priced.items.isEmpty
               ? const EmptyState('No items yet.\nTap + on a product to add it.', icon: Icons.shopping_basket_outlined)
@@ -167,59 +169,138 @@ class _OrderPanelState extends ConsumerState<OrderPanel> {
   }
 }
 
-/// Linked customer on a green card, or the optional prompt to identify one (none = Walk-in).
-class _CustomerCard extends StatelessWidget {
-  const _CustomerCard(this.customer);
+/// The customer's email for an email-only promotion: checked online against the promotion lists
+/// (the server checks again on upload). Offline it cannot be checked, so no member discount.
+class _EmailCard extends ConsumerStatefulWidget {
+  const _EmailCard(this.promotions);
 
-  final Customer? customer;
+  final List<Promotion> promotions;
+
+  @override
+  ConsumerState<_EmailCard> createState() => _EmailCardState();
+}
+
+class _EmailCardState extends ConsumerState<_EmailCard> {
+  final _email = TextEditingController();
+  bool _checking = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _email.dispose();
+    super.dispose();
+  }
+
+  Future<void> _check() async {
+    final email = _email.text.trim().toLowerCase();
+    if (email.isEmpty) return;
+    setState(() {
+      _checking = true;
+      _error = null;
+    });
+    try {
+      final ids = await ref.read(emailCheckProvider)(ref.read(sessionEventProvider)!.id, email);
+      ref.read(cartProvider.notifier).setEmail(email, ids);
+    } catch (e) {
+      setState(() => _error = '$e');
+    } finally {
+      if (mounted) setState(() => _checking = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    final c = customer;
-    final detail = [if (c?.tier != null) memberLabel(c!.tier!), ?c?.qrCode].join(' · ');
-    return Material(
-      color: c != null ? Brand.greenSoft : Brand.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: c != null ? BorderSide.none : const BorderSide(color: Brand.divider),
-      ),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(16),
-        onTap: () => context.push('/customer'),
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Row(
-            children: [
-              CircleAvatar(
-                radius: 21,
-                backgroundColor: c != null ? Brand.green : Brand.sunken,
-                child: c != null
-                    ? Text(
-                        initials(c.name),
-                        style: AppText.label.copyWith(color: Colors.white, fontWeight: FontWeight.w900),
-                      )
-                    : const Icon(Icons.person_outline, color: Brand.slate),
+    final cart = ref.watch(cartProvider);
+    final online = ref.isOnline;
+    final email = cart.email;
+    if (email != null) {
+      final names = [
+        for (final p in widget.promotions)
+          if (cart.emailPromotionIds.contains(p.id)) p.name,
+      ];
+      final registered = names.isNotEmpty;
+      return Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: registered ? Brand.successSoft : Brand.warningSoft,
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Row(
+          children: [
+            Icon(
+              registered ? Icons.check_circle : Icons.info_outline,
+              color: registered ? Brand.successInk : Brand.warningInk,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    email,
+                    style: AppText.body.copyWith(fontWeight: FontWeight.w700, color: Brand.forest),
+                  ),
+                  Text(
+                    registered ? 'Registered · ${names.join(', ')}' : 'Not registered',
+                    style: AppText.caption.copyWith(color: registered ? Brand.successInk : Brand.warningInk),
+                  ),
+                ],
               ),
-              const SizedBox(width: 12),
+            ),
+            TextButton(
+              onPressed: () {
+                _email.text = email;
+                ref.read(cartProvider.notifier).setEmail(null);
+              },
+              child: const Text('Change'),
+            ),
+          ],
+        ),
+      );
+    }
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Brand.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Brand.divider),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'Email',
+            style: AppText.body.copyWith(fontWeight: FontWeight.w700, color: Brand.forest),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      c?.name ?? 'Identify customer',
-                      style: AppText.body.copyWith(fontWeight: FontWeight.w700, color: Brand.forest),
-                    ),
-                    if (c == null)
-                      Text('Optional · Walk-in if skipped', style: AppText.caption.copyWith(color: Brand.muted))
-                    else if (detail.isNotEmpty)
-                      Text(detail, style: AppText.caption.copyWith(color: Brand.forest)),
-                  ],
+                child: TextField(
+                  controller: _email,
+                  keyboardType: TextInputType.emailAddress,
+                  autocorrect: false,
+                  enabled: online,
+                  decoration: const InputDecoration(hintText: 'name@email.com', isDense: true),
+                  onSubmitted: (_) => _check(),
                 ),
               ),
-              Text(c == null ? 'Add' : 'Change', style: AppText.label.copyWith(color: Brand.green)),
+              const SizedBox(width: 8),
+              FilledButton(
+                onPressed: online && !_checking ? _check : null,
+                child: Text(_checking ? 'Checking…' : 'Check'),
+              ),
             ],
           ),
-        ),
+          const SizedBox(height: 6),
+          Text(
+            _error ??
+                (online
+                    ? 'Optional. A registered email gets the member promotion.'
+                    : "No internet: can't check the email. Continue without the member discount, or wait for the connection."),
+            style: AppText.caption.copyWith(color: _error != null || !online ? Brand.warningInk : Brand.muted),
+          ),
+        ],
       ),
     );
   }

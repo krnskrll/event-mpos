@@ -47,10 +47,17 @@ class CartNotifier extends Notifier<Cart> {
 
   void adjust(String key, int delta) {
     final qty = (state.items[key] ?? 0) + delta;
-    _update(Cart(items: {...state.items, key: qty}..removeWhere((_, q) => q <= 0), customer: state.customer));
+    _update(state.withItems({...state.items, key: qty}..removeWhere((_, q) => q <= 0)));
   }
 
-  void setCustomer(Customer? customer) => _update(Cart(items: state.items, customer: customer));
+  void setCustomer(Customer? customer) => _update(
+    Cart(items: state.items, customer: customer, email: state.email, emailPromotionIds: state.emailPromotionIds),
+  );
+
+  /// The result of an online email check: the email and the promotions whose list holds it (none =
+  /// not registered); null clears it.
+  void setEmail(String? email, [Set<String> promotionIds = const {}]) =>
+      _update(Cart(items: state.items, customer: state.customer, email: email, emailPromotionIds: promotionIds));
 
   void clear() => _update(const Cart());
 

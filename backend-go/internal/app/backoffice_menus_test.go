@@ -110,7 +110,7 @@ func TestPromosi(t *testing.T) {
 	if got := snapshot(bintaro); len(got) != 1 || got["Diskon 10%"] == nil {
 		t.Errorf("Bintaro snapshot: %v", got)
 	}
-	best, err := a.Promotions.BestFor(kemang, []promotioniface.CartLine{{ProductID: serumItem, UnitPrice: dec("100000"), Qty: 1}}, time.Now())
+	best, err := a.Promotions.BestFor(kemang, []promotioniface.CartLine{{ProductID: serumItem, UnitPrice: dec("100000"), Qty: 1}}, time.Now(), "")
 	if err != nil || best == nil || best.Name != "Serum 15%" || !best.Discount.Equal(dec("15000")) {
 		t.Errorf("best at Kemang: %+v %v", best, err)
 	}

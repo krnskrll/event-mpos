@@ -4,6 +4,7 @@ enum PromotionType { percentage, fixed, bundle }
 
 class Promotion {
   const Promotion({
+    this.id = '',
     required this.name,
     required this.type,
     this.percentOff,
@@ -14,8 +15,10 @@ class Promotion {
     this.startsAt,
     this.endsAt,
     this.priority = 0,
+    this.emailOnly = false,
   });
 
+  final String id;
   final String name;
   final PromotionType type;
   final Decimal? percentOff;
@@ -30,6 +33,9 @@ class Promotion {
 
   /// Tie-breaker between equal discounts (higher wins), as on the server.
   final int priority;
+
+  /// Only for customers whose email an online check found on this promotion's list.
+  final bool emailOnly;
 }
 
 class PricedLine {

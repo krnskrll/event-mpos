@@ -69,6 +69,7 @@ class Promotions extends Table {
   TextColumn get startsAt => text().nullable()();
   TextColumn get endsAt => text().nullable()();
   IntColumn get priority => integer().withDefault(const Constant(0))();
+  TextColumn get customers => text().withDefault(const Constant('ALL'))(); // v6: EMAIL_LIST = email-only
 
   @override
   Set<Column> get primaryKey => {eventId, id};
@@ -99,6 +100,7 @@ class PendingOrders extends Table {
   TextColumn get promotionName => text().nullable()();
   TextColumn get staffId => text().nullable()(); // v4: who sold it; the upload acts as them
   TextColumn get stockPlaceId => text().nullable()(); // v5: the storage place it sold from; null = untracked
+  TextColumn get customerEmail => text().nullable()(); // v6: checked email that unlocked an email-only promotion
 
   @override
   Set<Column> get primaryKey => {idempotencyKey};

@@ -12,17 +12,25 @@ String cartKey(String productId, String? variantId) => '$productId|${variantId ?
   return (productId: productId, variantId: variantId.isEmpty ? null : variantId);
 }
 
-/// The sale being built: quantities per line key, plus the customer.
+/// The sale being built: quantities per line key, the customer, and the email an online check found
+/// on the lists of [emailPromotionIds].
 class Cart {
-  const Cart({this.items = const {}, this.customer});
+  const Cart({this.items = const {}, this.customer, this.email, this.emailPromotionIds = const {}});
 
   factory Cart.fromJson(Map<String, dynamic> json) => Cart(
     items: Map<String, int>.from(json['items']),
     customer: json['customer'] == null ? null : Customer.fromJson(json['customer']),
+    email: json['email'],
+    emailPromotionIds: Set<String>.from(json['emailPromotionIds'] ?? const []),
   );
 
   final Map<String, int> items;
   final Customer? customer;
+  final String? email;
+  final Set<String> emailPromotionIds;
+
+  Cart withItems(Map<String, int> items) =>
+      Cart(items: items, customer: customer, email: email, emailPromotionIds: emailPromotionIds);
 
   bool get isEmpty => items.isEmpty && customer == null;
 
@@ -34,7 +42,12 @@ class Cart {
   int qtyOf(String productId) =>
       items.entries.where((e) => parseCartKey(e.key).productId == productId).fold(0, (sum, e) => sum + e.value);
 
-  Map<String, dynamic> toJson() => {'items': items, 'customer': customer?.toJson()};
+  Map<String, dynamic> toJson() => {
+    'items': items,
+    'customer': customer?.toJson(),
+    'email': email,
+    'emailPromotionIds': emailPromotionIds.toList(),
+  };
 }
 
 class CartItem {
@@ -64,7 +77,10 @@ class PricedCart {
     final subtotal = items.fold(Decimal.zero, (sum, i) => sum + i.lineTotal);
     final applied = PromotionEngine.best(
       [for (final i in items) PricedLine(i.product.id, i.unitPrice, i.qty)],
-      promotions,
+      [
+        for (final p in promotions)
+          if (!p.emailOnly || cart.emailPromotionIds.contains(p.id)) p,
+      ],
       now,
     );
     return PricedCart(items, subtotal, applied?.discount ?? Decimal.zero, applied?.promotion.name);

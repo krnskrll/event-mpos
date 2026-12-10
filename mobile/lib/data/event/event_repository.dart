@@ -114,5 +114,6 @@ class EventRepository {
     startsAt: Value(p['startsAt']),
     endsAt: Value(p['endsAt']),
     priority: Value(p['priority'] ?? 0),
+    customers: Value(p['customers'] ?? 'ALL'),
   );
 }

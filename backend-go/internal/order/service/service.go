@@ -143,7 +143,17 @@ func (s *Service) Submit(eventID, staffID uuid.UUID, req iface.SubmitOrderReques
 		subtotal = subtotal.Add(d.lineTotal)
 	}
 	subtotal = common.Rupiah(subtotal)
-	applied, err := s.promotions.BestFor(eventID, cartLines, time.Now())
+	var email *string
+	if req.Customer.Email != nil {
+		if e := promotioniface.NormalizeEmail(*req.Customer.Email); e != "" {
+			email = &e
+		}
+	}
+	emailKey := ""
+	if email != nil {
+		emailKey = *email
+	}
+	applied, err := s.promotions.BestFor(eventID, cartLines, time.Now(), emailKey)
 	if err != nil {
 		return nil, err
 	}
@@ -166,7 +176,7 @@ func (s *Service) Submit(eventID, staffID uuid.UUID, req iface.SubmitOrderReques
 	order := repository.Order{
 		EventID: eventID, StaffID: &staffID, IdempotencyKey: req.IdempotencyKey,
 		ReferenceID: "", CustomerName: strings.TrimSpace(req.Customer.Name), CustomerQr: req.Customer.QRCode,
-		CustomerTier: req.Customer.Tier, Subtotal: subtotal, Discount: discount, Total: total,
+		CustomerEmail: email, CustomerTier: req.Customer.Tier, Subtotal: subtotal, Discount: discount, Total: total,
 		PromotionID: promoID, PromotionName: promoName, Status: iface.StatusNew,
 		DeviceID: req.DeviceID, ClientCreatedAt: req.ClientCreatedAt, LateSynced: lateSynced,
 		BhoomyPlaceID: req.StockPlaceID,

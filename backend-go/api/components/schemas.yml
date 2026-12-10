@@ -171,6 +171,8 @@ components:
         endsAt: { type: string, format: date-time }
         active: { type: boolean }
         priority: { type: integer }
+        customers: { type: string, enum: [ALL, EMAIL_LIST], description: "EMAIL_LIST = only emails on the uploaded list" }
+        emailCount: { type: integer, description: "size of the uploaded email list" }
     PromotionRequest:
       type: object
       required: [name, type]
@@ -189,6 +191,7 @@ components:
         endsAt: { type: string, format: date-time, nullable: true }
         active: { type: boolean, nullable: true }
         priority: { type: integer, nullable: true }
+        customers: { type: string, enum: [ALL, EMAIL_LIST], nullable: true, description: "default ALL" }
     PromotionSnapshotDto:
       type: object
       required: [id, name, type, scope, productIds, priority]
@@ -205,6 +208,31 @@ components:
         startsAt: { type: string, format: date-time }
         endsAt: { type: string, format: date-time }
         priority: { type: integer }
+        customers: { type: string, enum: [ALL, EMAIL_LIST], description: "EMAIL_LIST: applied only after an online email check names it" }
+    EmailListRequest:
+      type: object
+      required: [lines]
+      properties:
+        lines: { type: array, maxItems: 50000, items: { type: string }, description: "one email per line; header 'email' and blank lines ignored" }
+    EmailListResult:
+      type: object
+      required: [count, skipped, skippedLines, duplicates]
+      properties:
+        count: { type: integer }
+        skipped: { type: integer }
+        skippedLines: { type: array, items: { type: integer }, description: "1-based, first 20" }
+        duplicates: { type: integer }
+    EmailCheckRequest:
+      type: object
+      required: [email]
+      properties:
+        email: { type: string }
+    EmailCheck:
+      type: object
+      required: [registered, promotionIds]
+      properties:
+        registered: { type: boolean }
+        promotionIds: { type: array, items: { type: string, format: uuid } }
     QuoteLine:
       type: object
       required: [productId, qty]
@@ -239,6 +267,7 @@ components:
         name: { type: string }
         qrCode: { type: string, nullable: true }
         tier: { type: string, nullable: true }
+        email: { type: string, nullable: true, description: "unlocks an email-only promotion when on its list; kept on the order" }
     OrderLineRequest:
       type: object
       properties:
