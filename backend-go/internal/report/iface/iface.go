@@ -30,4 +30,20 @@ type SalesReport struct {
 	TotalRevenue     decimal.Decimal `json:"totalRevenue"`
 	TotalDiscount    decimal.Decimal `json:"totalDiscount"`
 	Products         []SalesRow      `json:"products"`
+	Methods          []MethodRow     `json:"methods"`
+	Staff            []StaffRow      `json:"staff"`
+}
+
+// MethodRow is the sales of one payment method; ELSEWHERE = flow A (paid at another cashier).
+type MethodRow struct {
+	Method string          `json:"method"`
+	Orders int             `json:"orders"`
+	Amount decimal.Decimal `json:"amount"`
+}
+
+// StaffRow is one cashier's sales by method.
+type StaffRow struct {
+	Name    string                     `json:"name"`
+	Total   decimal.Decimal            `json:"total"`
+	Methods map[string]decimal.Decimal `json:"methods"`
 }

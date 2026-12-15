@@ -16,6 +16,7 @@ import (
 	eventiface "github.com/krnskrll/event-mpos/internal/event/iface"
 	"github.com/krnskrll/event-mpos/internal/order/iface"
 	"github.com/krnskrll/event-mpos/internal/order/repository"
+	paymentiface "github.com/krnskrll/event-mpos/internal/payment/iface"
 	"github.com/krnskrll/event-mpos/internal/platform/common"
 	"github.com/krnskrll/event-mpos/internal/platform/database"
 	productiface "github.com/krnskrll/event-mpos/internal/product/iface"
@@ -31,6 +32,7 @@ type Service struct {
 	promotions promotioniface.Promotions
 	audit      auditiface.Audit
 	names      auditiface.Names
+	payments   paymentiface.Payments
 	jakarta    *time.Location
 	// broadcast pushes an order change to the warehouse board after commit; nil is a no-op.
 	broadcast func(eventID uuid.UUID, view iface.WarehouseOrderView)
@@ -38,12 +40,12 @@ type Service struct {
 	placeOf func(eventID uuid.UUID) *uuid.UUID
 }
 
-func NewService(db *gorm.DB, events eventiface.Events, products productiface.Products, promotions promotioniface.Promotions, aud auditiface.Audit, names auditiface.Names) *Service {
+func NewService(db *gorm.DB, events eventiface.Events, products productiface.Products, promotions promotioniface.Promotions, aud auditiface.Audit, names auditiface.Names, payments paymentiface.Payments) *Service {
 	loc, err := time.LoadLocation("Asia/Jakarta")
 	if err != nil {
 		loc = time.FixedZone("WIB", 7*3600)
 	}
-	return &Service{db: db, events: events, products: products, promotions: promotions, audit: aud, names: names, jakarta: loc}
+	return &Service{db: db, events: events, products: products, promotions: promotions, audit: aud, names: names, payments: payments, jakarta: loc}
 }
 
 func (s *Service) SetBroadcaster(fn func(eventID uuid.UUID, view iface.WarehouseOrderView)) {
@@ -170,6 +172,12 @@ func (s *Service) Submit(eventID, staffID uuid.UUID, req iface.SubmitOrderReques
 		total = decimal.Zero
 	}
 	total = common.Rupiah(total)
+	var payment *paymentiface.View
+	if req.Payment != nil {
+		if payment, err = paymentiface.Check(*req.Payment, total); err != nil {
+			return nil, err
+		}
+	}
 
 	dateKey := time.Now().In(s.jakarta).Format("20060102")
 
@@ -201,6 +209,11 @@ func (s *Service) Submit(eventID, staffID uuid.UUID, req iface.SubmitOrderReques
 		}
 		if err := tx.Create(&order).Error; err != nil {
 			return err
+		}
+		if payment != nil {
+			if err := s.payments.Record(tx, eventID, order.ID, staffID, *payment); err != nil {
+				return err
+			}
 		}
 		return s.audit.RecordOrderCreated(tx, eventID, order.ID, order.ReferenceID, &staffID, createdDetail(&order))
 	})
@@ -300,6 +313,9 @@ func (s *Service) Cancel(orderID, actorID uuid.UUID, approvedBy string, reason *
 			return err
 		}
 		o.Status = iface.StatusCancelled
+		if err := s.payments.Cancel(tx, o.ID); err != nil {
+			return err
+		}
 		return s.audit.RecordCancelled(tx, o.EventID, o.ID, o.ReferenceID, string(from), &actorID, reason, approvedBy)
 	})
 	if err != nil {
@@ -520,8 +536,17 @@ func (s *Service) toConfirmation(o *repository.Order, duplicate bool) (*iface.Or
 			Qty: it.Qty, LineTotal: it.LineTotal, VariantName: it.VariantName,
 		})
 	}
+	paid, err := s.payments.Of([]uuid.UUID{o.ID})
+	if err != nil {
+		return nil, err
+	}
+	var payment *paymentiface.View
+	if v, ok := paid[o.ID]; ok {
+		payment = &v
+	}
 	return &iface.OrderConfirmation{
-		ID: o.ID, OrderNumber: o.OrderNumber, OrderNumberDisplay: fmt.Sprintf("#%03d", o.OrderNumber),
+		Payment: payment,
+		ID:      o.ID, OrderNumber: o.OrderNumber, OrderNumberDisplay: fmt.Sprintf("#%03d", o.OrderNumber),
 		ReferenceID: o.ReferenceID, Status: o.Status, EventCode: code, EventName: name,
 		CustomerName: o.CustomerName, CustomerTier: o.CustomerTier, Items: items,
 		Subtotal: o.Subtotal, Discount: o.Discount, Total: o.Total, PromotionName: o.PromotionName,
@@ -563,13 +588,30 @@ func (s *Service) ForReport(eventID uuid.UUID, from, to time.Time) ([]iface.Sold
 	if err := sold().Where("status = ?", iface.StatusCancelled).Count(&cancelled).Error; err != nil {
 		return nil, 0, err
 	}
+	ids := make([]uuid.UUID, len(orders))
+	for i, o := range orders {
+		ids[i] = o.ID
+	}
+	paid, err := s.payments.Of(ids)
+	if err != nil {
+		return nil, 0, err
+	}
+	names := map[uuid.UUID]string{}
 	out := make([]iface.SoldOrder, 0, len(orders))
 	for _, o := range orders {
 		items := make([]iface.SoldItem, 0, len(o.Items))
 		for _, it := range o.Items {
 			items = append(items, iface.SoldItem{ProductID: it.ProductID, SKU: it.SKU, Name: it.Name, VariantName: it.VariantName, Qty: it.Qty, LineTotal: it.LineTotal})
 		}
-		out = append(out, iface.SoldOrder{PromotionID: o.PromotionID, Total: o.Total, Discount: o.Discount, LateSynced: o.LateSynced, Items: items})
+		staff := ""
+		if o.StaffID != nil {
+			if _, ok := names[*o.StaffID]; !ok {
+				names[*o.StaffID], _ = s.names.NameOf(s.db, *o.StaffID)
+			}
+			staff = names[*o.StaffID]
+		}
+		out = append(out, iface.SoldOrder{PromotionID: o.PromotionID, Total: o.Total, Discount: o.Discount, LateSynced: o.LateSynced, Items: items,
+			Method: paid[o.ID].Method, StaffName: staff})
 	}
 	return out, int(cancelled), nil
 }

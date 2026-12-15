@@ -14,6 +14,7 @@ import (
 
 	"github.com/krnskrll/event-mpos/internal/event/iface"
 	"github.com/krnskrll/event-mpos/internal/event/repository"
+	paymentiface "github.com/krnskrll/event-mpos/internal/payment/iface"
 	"github.com/krnskrll/event-mpos/internal/platform/common"
 	"github.com/krnskrll/event-mpos/internal/platform/database"
 )
@@ -116,7 +117,16 @@ func (s *Service) UpdateEvent(storeID, id uuid.UUID, req iface.UpdateEventReques
 	if req.Address != nil {
 		e.Address = trimmed(req.Address)
 	}
+	if req.PayElsewhere != nil {
+		e.PayElsewhere = *req.PayElsewhere
+	}
+	if req.PaymentMethods != nil {
+		e.PaymentMethods = *req.PaymentMethods
+	}
 	if err := validateOutlet(e.Type, e.Address, e.EndDate); err != nil {
+		return nil, err
+	}
+	if err := validateMethods(e.PayElsewhere, e.PaymentMethods); err != nil {
 		return nil, err
 	}
 	e.UpdatedAt = time.Now().UTC()
@@ -307,6 +317,21 @@ func validateOutlet(t iface.LocationType, address *string, endDate *common.Date)
 	}
 	if endDate != nil {
 		return common.NewAppError(http.StatusBadRequest, "endDate: an outlet has no end date")
+	}
+	return nil
+}
+
+// validateMethods: flow B needs at least one method, each one the app can take.
+func validateMethods(payElsewhere bool, methods []string) error {
+	seen := map[string]bool{}
+	for _, m := range methods {
+		if !paymentiface.IsAvailable(paymentiface.Method(m)) || seen[m] {
+			return common.NewAppError(http.StatusBadRequest, "paymentMethods: each must be one of CASH, CARD_EDC, QRIS_EDC, once")
+		}
+		seen[m] = true
+	}
+	if !payElsewhere && len(methods) == 0 {
+		return common.NewAppError(http.StatusBadRequest, "paymentMethods: switch on at least one method, or pay elsewhere")
 	}
 	return nil
 }

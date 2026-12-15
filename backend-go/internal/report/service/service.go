@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/shopspring/decimal"
 
 	eventiface "github.com/krnskrll/event-mpos/internal/event/iface"
 	orderiface "github.com/krnskrll/event-mpos/internal/order/iface"
@@ -51,7 +52,23 @@ func (s *Service) Sales(locationID uuid.UUID, from, to time.Time, now time.Time)
 	}
 	rows := map[key]*iface.SalesRow{}
 	promos := map[uuid.UUID]bool{}
+	methods := map[string]*iface.MethodRow{}
+	staff := map[string]*iface.StaffRow{}
 	for _, o := range orders {
+		m := string(o.Method)
+		if m == "" {
+			m = "ELSEWHERE"
+		}
+		if methods[m] == nil {
+			methods[m] = &iface.MethodRow{Method: m}
+		}
+		methods[m].Orders++
+		methods[m].Amount = methods[m].Amount.Add(o.Total)
+		if staff[o.StaffName] == nil {
+			staff[o.StaffName] = &iface.StaffRow{Name: o.StaffName, Methods: map[string]decimal.Decimal{}}
+		}
+		staff[o.StaffName].Total = staff[o.StaffName].Total.Add(o.Total)
+		staff[o.StaffName].Methods[m] = staff[o.StaffName].Methods[m].Add(o.Total)
 		if o.LateSynced {
 			r.LateSyncedOrders++
 		}
@@ -89,5 +106,15 @@ func (s *Service) Sales(locationID uuid.UUID, from, to time.Time, now time.Time)
 		return a.Name < b.Name
 	})
 	r.ProductCount, r.PromotionsUsed = len(items), len(promos)
+	r.Methods, r.Staff = []iface.MethodRow{}, []iface.StaffRow{}
+	for _, m := range []string{"CASH", "CARD_EDC", "QRIS_EDC", "QRIS_DYNAMIC", "ELSEWHERE"} {
+		if methods[m] != nil {
+			r.Methods = append(r.Methods, *methods[m])
+		}
+	}
+	for _, row := range staff {
+		r.Staff = append(r.Staff, *row)
+	}
+	sort.Slice(r.Staff, func(i, j int) bool { return r.Staff[i].Name < r.Staff[j].Name })
 	return r, nil
 }

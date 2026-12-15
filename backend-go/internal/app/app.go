@@ -29,6 +29,7 @@ import (
 	orderhandler "github.com/krnskrll/event-mpos/internal/order/handler"
 	orderiface "github.com/krnskrll/event-mpos/internal/order/iface"
 	ordersvc "github.com/krnskrll/event-mpos/internal/order/service"
+	paymentsvc "github.com/krnskrll/event-mpos/internal/payment/service"
 	"github.com/krnskrll/event-mpos/internal/platform/common"
 	"github.com/krnskrll/event-mpos/internal/platform/config"
 	"github.com/krnskrll/event-mpos/internal/platform/database"
@@ -102,7 +103,7 @@ func New(cfg *config.Config, db *gorm.DB) (*App, error) {
 	a.MemberSync = membersrc.NewService(memberSource, db, a.Members, cfg.MemberRegionFilter)
 	a.Promotions = promotionsvc.NewService(db, a.Products, a.Events)
 	a.Audit = auditsvc.NewService(db, a.Staff)
-	a.Orders = ordersvc.NewService(db, a.Events, a.Products, a.Promotions, a.Audit, a.Staff)
+	a.Orders = ordersvc.NewService(db, a.Events, a.Products, a.Promotions, a.Audit, a.Staff, paymentsvc.NewService(db))
 	a.Receipts = receiptsvc.NewService(db, a.Orders, a.Audit)
 	// 6c: sales go to Bhoomy's stock; the app reads Bhoomy's numbers (30 s in memory).
 	a.StockReader = bhoomy.NewStockReader(a.Bhoomy, a.Catalog, a.Events, a.Products)
