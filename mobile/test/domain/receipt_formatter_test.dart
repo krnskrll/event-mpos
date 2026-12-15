@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mpos/domain/payment.dart';
 import 'package:mpos/domain/receipt.dart';
 
 ReceiptData _sample({
@@ -6,7 +7,9 @@ ReceiptData _sample({
   List<ReceiptLine>? items,
   String location = 'Bazaar Ramadan GI',
   ReceiptSettings settings = const ReceiptSettings(),
+  Payment? payment,
 }) => ReceiptData(
+  payment: payment,
   store: 'Glow Mart Bandung',
   location: location,
   address: 'Jl. Asia Afrika No. 120, Bandung',
@@ -30,6 +33,23 @@ ReceiptData _sample({
 );
 
 void main() {
+  test('flow B prints LUNAS with the method instead of the pay-at-cashier note', () {
+    final cash = ReceiptFormatter.format(_sample(payment: const Payment(PayMethod.cash, 138600, cashReceived: 150000)));
+    expect(
+      cash,
+      containsAllInOrder([
+        '          ** LUNAS **',
+        'Tunai                 Rp 150.000',
+        'Kembalian              Rp 11.400',
+      ]),
+    );
+    expect(cash.join('\n'), isNot(contains('Bayar di kasir')));
+    final card = ReceiptFormatter.format(
+      _sample(payment: const Payment(PayMethod.cardEdc, 138600, reference: '482913')),
+    );
+    expect(card, containsAllInOrder(['Kartu EDC             Rp 138.600', 'APPR CODE                 482913']));
+  });
+
   test('store on top, framed order number, staff and customer, Indonesian footer; every line fits 58 mm', () {
     final lines = ReceiptFormatter.format(_sample());
     expect(lines.every((l) => l.length <= ReceiptFormatter.width), isTrue);

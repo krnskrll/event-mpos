@@ -101,6 +101,7 @@ class PendingOrders extends Table {
   TextColumn get staffId => text().nullable()(); // v4: who sold it; the upload acts as them
   TextColumn get stockPlaceId => text().nullable()(); // v5: the storage place it sold from; null = untracked
   TextColumn get customerEmail => text().nullable()(); // v6: checked email that unlocked an email-only promotion
+  TextColumn get paymentJson => text().nullable()(); // v7: flow B payment; null = paid elsewhere
 
   @override
   Set<Column> get primaryKey => {idempotencyKey};

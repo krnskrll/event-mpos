@@ -44,6 +44,7 @@ void main() {
             staffId: Value(budi.id),
             stockPlaceId: const Value('place-1'),
             customerEmail: const Value('rina@gmail.com'),
+            paymentJson: const Value('{"method":"CASH","amount":99000,"cashReceived":100000}'),
           ),
         );
   });
@@ -66,6 +67,8 @@ void main() {
     expect((server.requests.first.data['stockPlaceId'], server.requests.first.data['stockKnown']), ('place-1', true));
     // The checked email goes with the order; the server prices the email-only promotion again.
     expect(server.requests.first.data['customer']['email'], 'rina@gmail.com');
+    // Flow B: the payment goes with the order; the server takes the amount from its own total.
+    expect(server.requests.first.data['payment'], {'method': 'CASH', 'cashReceived': 100000});
 
     await (db.update(db.pendingOrders)).write(const PendingOrdersCompanion(status: Value('PENDING')));
     server.routes[_path] = (409, {});

@@ -11,6 +11,8 @@ class AssignedEvent {
     required this.status,
     this.isOutlet = false,
     this.address,
+    this.payElsewhere = false,
+    this.paymentMethods = const ['CASH', 'CARD_EDC', 'QRIS_EDC'],
   });
 
   factory AssignedEvent.fromJson(Map<String, dynamic> json) => AssignedEvent(
@@ -22,6 +24,10 @@ class AssignedEvent {
     status: EventStatus.values.asNameMap()[(json['status'] as String?)?.toLowerCase()] ?? EventStatus.draft,
     isOutlet: json['type'] == 'outlet',
     address: json['address'],
+    payElsewhere: json['payElsewhere'] ?? false,
+    paymentMethods: [
+      ...?json['paymentMethods'] ?? const ['CASH', 'CARD_EDC', 'QRIS_EDC'],
+    ],
   );
 
   Map<String, dynamic> toJson() => {
@@ -33,6 +39,8 @@ class AssignedEvent {
     'status': status.name.toUpperCase(),
     'type': isOutlet ? 'outlet' : 'event',
     'address': ?address,
+    'payElsewhere': payElsewhere,
+    'paymentMethods': paymentMethods,
   };
 
   final String id;
@@ -45,6 +53,12 @@ class AssignedEvent {
 
   /// Printed on receipts under the store name.
   final String? address;
+
+  /// Flow A: Confirm prints an order slip and the customer pays at another cashier.
+  final bool payElsewhere;
+
+  /// Flow B: the methods the payment screen offers.
+  final List<String> paymentMethods;
 }
 
 const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];

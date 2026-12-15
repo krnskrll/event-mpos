@@ -26,11 +26,12 @@ class ReceiptScreen extends ConsumerWidget {
         .firstOrNull;
     final cancelled = lines?.firstOrNull == ReceiptFormatter.cancelled || order?.state == OrderState.cancelled;
     final number = order?.orderNumberDisplay ?? '';
+    final payment = order?.payment;
     final summary = [
       printed == false ? 'Receipt not printed' : 'Receipt printed',
       ?order?.customerName,
-      if (order?.total != null) rupiah(order!.total!),
-    ].join(' · ');
+      payment?.summary ?? (order?.total == null ? null : rupiah(order!.total!)),
+    ].nonNulls.join(' · ');
     final (status, ink, soft) = switch (order?.state) {
       OrderState.confirmed => ('Processing', Brand.successInk, Brand.successSoft),
       OrderState.failed => ('Not accepted by the server', Brand.errorInk, Brand.errorSoft),
@@ -63,7 +64,7 @@ class ReceiptScreen extends ConsumerWidget {
                   ),
                   const SizedBox(height: 14),
                   Text(
-                    cancelled ? 'Order $number cancelled' : 'Order $number confirmed',
+                    cancelled ? 'Order $number cancelled' : 'Order $number ${payment == null ? 'confirmed' : 'paid'}',
                     textAlign: TextAlign.center,
                     style: AppText.title,
                   ),
@@ -76,6 +77,18 @@ class ReceiptScreen extends ConsumerWidget {
                   Center(
                     child: Pill(status, color: ink, background: soft),
                   ),
+                  if (!cancelled && payment != null && payment.change > 0)
+                    Container(
+                      margin: const EdgeInsets.only(top: 12),
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(color: Brand.successSoft, borderRadius: BorderRadius.circular(14)),
+                      child: Column(
+                        children: [
+                          Text('Give back', style: AppText.caption.copyWith(color: Brand.successInk)),
+                          Text(rupiah(payment.change), style: AppText.total.copyWith(color: Brand.successInk)),
+                        ],
+                      ),
+                    ),
                   const SizedBox(height: 16),
                   Expanded(
                     child: lines == null

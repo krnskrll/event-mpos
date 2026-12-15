@@ -11,6 +11,7 @@ import '../../core/network/api_client.dart';
 import '../../domain/cart.dart';
 import '../../domain/event.dart';
 import '../../domain/order.dart';
+import '../../domain/payment.dart';
 import '../../domain/receipt.dart';
 import '../product/product_repository.dart';
 import '../receipt/receipt_service.dart';
@@ -48,6 +49,7 @@ class OrderRepository {
     required String staffName,
     required String storeName,
     ReceiptSettings receipt = const ReceiptSettings(),
+    Payment? payment,
   }) async {
     final customer = cart.buyer;
     final (:number, :businessDate) = await _numbers.next(event.id);
@@ -85,6 +87,7 @@ class OrderRepository {
             staffId: Value(staffId),
             stockPlaceId: Value(place),
             customerEmail: Value(cart.emailPromotionIds.isEmpty ? null : cart.email),
+            paymentJson: Value(payment == null ? null : jsonEncode(payment.toJson())),
           ),
         );
     for (final line in lines) {
@@ -118,6 +121,7 @@ class OrderRepository {
         total: priced.total.toDouble(),
         dateText: '${_two(now.day)}/${_two(now.month)}/${now.year} ${_two(now.hour)}:${_two(now.minute)}',
         settings: receipt,
+        payment: payment,
       ),
     );
     return key;
@@ -190,6 +194,7 @@ class OrderRepository {
       subtotal: r.subtotal,
       discount: r.discount,
       promotionName: r.promotionName,
+      payment: r.paymentJson == null ? null : Payment.fromJson(jsonDecode(r.paymentJson!)),
     );
   }
 

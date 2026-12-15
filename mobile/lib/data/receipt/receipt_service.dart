@@ -48,7 +48,7 @@ class ReceiptService {
   Future<String?> reprint(String orderKey) async {
     final row = await _row(orderKey);
     if (row == null) return 'No stored receipt for this order.';
-    final error = await _print(orderKey, row.receiptText.split('\n'));
+    final error = await _print(orderKey, [ReceiptFormatter.copy, ...row.receiptText.split('\n')]);
     if (row.backendOrderId != null) await _logPrint(row.backendOrderId!);
     return error;
   }

@@ -13,6 +13,7 @@ import '../../core/format/money.dart';
 import '../../core/network/api_client.dart';
 import '../../core/network/device_interceptor.dart';
 import '../../core/notifications.dart';
+import '../../domain/payment.dart';
 import '../receipt/receipt_service.dart';
 
 final orderUploaderProvider = Provider(
@@ -98,6 +99,7 @@ class OrderUploader {
           'clientCreatedAt': order.createdAt.toUtc().toIso8601String(),
           'stockPlaceId': order.stockPlaceId,
           'stockKnown': true,
+          if (order.paymentJson != null) 'payment': Payment.fromJson(jsonDecode(order.paymentJson!)).toRequest(),
         },
         // The order in this request is UPLOADING, so it counts; the server hears what is left after it.
         options: Options(

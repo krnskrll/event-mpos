@@ -11,9 +11,29 @@ import '../../data/order/order_repository.dart';
 import '../../data/promotion/promotion_repository.dart';
 import '../../data/session/session.dart';
 import '../../domain/cart.dart';
+import '../../domain/payment.dart';
 import '../../domain/promotion.dart';
 import '../../domain/receipt.dart';
 import 'draft_dialogs.dart';
+
+/// Confirms the cart on the device (final number + receipt), online or offline; the upload follows.
+Future<String> confirmCart(WidgetRef ref, {Payment? payment}) async {
+  final staff = ref.read(signedInProvider)!;
+  final key = await ref
+      .read(orderRepositoryProvider)
+      .confirm(
+        ref.read(sessionEventProvider)!,
+        ref.read(cartProvider),
+        ref.read(pricedCartProvider),
+        staffId: staff.id,
+        staffName: staff.name,
+        storeName: ref.read(deviceProvider)?.storeName ?? '',
+        receipt: ref.read(deviceProvider)?.receipt ?? const ReceiptSettings(),
+        payment: payment,
+      );
+  ref.read(cartProvider.notifier).clear();
+  return key;
+}
 
 /// The order being built: customer, lines, promotion, total and Confirm. The tablet's side panel and
 /// the phone's cart page both show this; [leading] is the phone's back button.
@@ -30,25 +50,18 @@ class _OrderPanelState extends ConsumerState<OrderPanel> {
   bool _confirming = false;
   String? _error;
 
-  /// Confirms on the device (final number + receipt), online or offline; the upload follows.
+  /// Flow A: confirm and print the order slip. Flow B goes to the payment screen first.
   Future<void> _confirm() async {
+    if (ref.read(sessionEventProvider)?.payElsewhere != true) {
+      context.push('/pay');
+      return;
+    }
     setState(() {
       _confirming = true;
       _error = null;
     });
     try {
-      final key = await ref
-          .read(orderRepositoryProvider)
-          .confirm(
-            ref.read(sessionEventProvider)!,
-            ref.read(cartProvider),
-            ref.read(pricedCartProvider),
-            staffId: ref.read(signedInProvider)!.id,
-            staffName: ref.read(signedInProvider)!.name,
-            storeName: ref.read(deviceProvider)?.storeName ?? '',
-            receipt: ref.read(deviceProvider)?.receipt ?? const ReceiptSettings(),
-          );
-      ref.read(cartProvider.notifier).clear();
+      final key = await confirmCart(ref);
       if (mounted) context.push('/receipt/$key');
     } catch (e) {
       setState(() => _error = '$e');
@@ -163,7 +176,11 @@ class _OrderPanelState extends ConsumerState<OrderPanel> {
             child: Text(_error!, style: AppText.label.copyWith(color: Brand.errorInk)),
           ),
         const SizedBox(height: 14),
-        BrandButton(text: 'Confirm order', loading: _confirming, onPressed: cart.items.isEmpty ? null : _confirm),
+        BrandButton(
+          text: ref.watch(sessionEventProvider)?.payElsewhere == true ? 'Confirm order' : 'Checkout',
+          loading: _confirming,
+          onPressed: cart.items.isEmpty ? null : _confirm,
+        ),
       ],
     );
   }
