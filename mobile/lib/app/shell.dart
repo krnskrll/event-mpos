@@ -12,6 +12,9 @@ import 'status.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
+/// Pickup board is hidden for now: a paid order is finished at the counter.
+const showPickup = false;
+
 /// The selling session's frame: bottom bar on phones, side rail on tablets. Keeps background sync
 /// running and flushes the upload queue whenever the app comes back to the foreground.
 class AppShell extends ConsumerStatefulWidget {
@@ -45,7 +48,7 @@ class _AppShellState extends ConsumerState<AppShell> {
       (Icons.home_outlined, 'Home', 0, true),
       (Icons.grid_view_rounded, 'Sell', 0, !closed),
       (Icons.receipt_long_outlined, 'Orders', pending, true),
-      (Icons.inventory_2_outlined, 'Pickup', 0, true),
+      if (showPickup) (Icons.inventory_2_outlined, 'Pickup', 0, true),
     ];
     Widget icon(IconData data, int badge) => Badge(
       isLabelVisible: badge > 0,

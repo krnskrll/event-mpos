@@ -49,7 +49,7 @@ final routerProvider = Provider<GoRouter>((ref) {
             ('/home', const HomeScreen()),
             ('/sell', const SellScreen()),
             ('/orders', const OrdersScreen()),
-            ('/pickup', const PickupScreen()),
+            if (showPickup) ('/pickup', const PickupScreen()),
           ])
             StatefulShellBranch(routes: [_route(path, (_) => screen)]),
         ],
