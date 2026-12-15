@@ -48,6 +48,14 @@ void main() {
       _sample(payment: const Payment(PayMethod.cardEdc, 138600, reference: '482913')),
     );
     expect(card, containsAllInOrder(['Kartu EDC             Rp 138.600', 'APPR CODE                 482913']));
+    const qris = Payment(PayMethod.qrisDynamic, 138600, reference: 'TW2026121509', paymentId: 'p1', issuer: 'GoPay');
+    expect(
+      ReceiptFormatter.format(_sample(payment: qris)),
+      containsAllInOrder(['QRIS Dinamis          Rp 138.600', 'Ref DOKU TW2026121509', 'GoPay']),
+    );
+    // The server gets the paid QR, not DOKU's reference (it has its own).
+    expect(qris.toRequest(), {'method': 'QRIS_DYNAMIC', 'paymentId': 'p1'});
+    expect(Payment.fromJson(qris.toJson()).summary, 'QRIS Dynamic · GoPay');
   });
 
   test('store on top, framed order number, staff and customer, Indonesian footer; every line fits 58 mm', () {

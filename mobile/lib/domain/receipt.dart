@@ -141,7 +141,9 @@ abstract final class ReceiptFormatter {
           _center('** LUNAS **'),
           _leftRight(p.method.receipt, rupiah(p.cashReceived ?? p.amount)),
           if (p.method == PayMethod.cash) _leftRight('Kembalian', rupiah(p.change)),
-          if (p.reference != null) _leftRight('APPR CODE', p.reference!),
+          if (p.reference != null)
+            p.method == PayMethod.qrisDynamic ? 'Ref DOKU ${p.reference}' : _leftRight('APPR CODE', p.reference!),
+          if (p.issuer != null) p.issuer!,
           _divider,
         ],
       },

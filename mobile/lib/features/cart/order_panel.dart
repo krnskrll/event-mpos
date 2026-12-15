@@ -17,7 +17,7 @@ import '../../domain/receipt.dart';
 import 'draft_dialogs.dart';
 
 /// Confirms the cart on the device (final number + receipt), online or offline; the upload follows.
-Future<String> confirmCart(WidgetRef ref, {Payment? payment}) async {
+Future<String> confirmCart(WidgetRef ref, {Payment? payment, SaleTicket? ticket}) async {
   final staff = ref.read(signedInProvider)!;
   final key = await ref
       .read(orderRepositoryProvider)
@@ -30,6 +30,7 @@ Future<String> confirmCart(WidgetRef ref, {Payment? payment}) async {
         storeName: ref.read(deviceProvider)?.storeName ?? '',
         receipt: ref.read(deviceProvider)?.receipt ?? const ReceiptSettings(),
         payment: payment,
+        ticket: ticket,
       );
   ref.read(cartProvider.notifier).clear();
   return key;
