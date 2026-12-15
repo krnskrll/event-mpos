@@ -2,6 +2,8 @@ package iface
 
 import (
 	"github.com/google/uuid"
+
+	paymentiface "github.com/krnskrll/event-mpos/internal/payment/iface"
 	"github.com/shopspring/decimal"
 )
 
@@ -32,6 +34,8 @@ type SalesReport struct {
 	Products         []SalesRow      `json:"products"`
 	Methods          []MethodRow     `json:"methods"`
 	Staff            []StaffRow      `json:"staff"`
+	// LateQris: QRIS Dinamis paid after the sale finished another way (information only).
+	LateQris []paymentiface.LateQris `json:"lateQris"`
 }
 
 // MethodRow is the sales of one payment method; ELSEWHERE = flow A (paid at another cashier).

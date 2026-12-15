@@ -234,6 +234,8 @@ type Sync interface {
 
 type Orders interface {
 	Submit(eventID, staffID uuid.UUID, req SubmitOrderRequest) (*OrderConfirmation, error)
+	// Total is what Submit would charge for req.
+	Total(eventID uuid.UUID, req SubmitOrderRequest) (decimal.Decimal, error)
 	IssueNumberBlock(eventID uuid.UUID, deviceID string) (*NumberBlockResponse, error)
 	// History is the orders a device sold at the location, newest first.
 	History(eventID uuid.UUID, deviceID string) ([]OrderSummary, error)

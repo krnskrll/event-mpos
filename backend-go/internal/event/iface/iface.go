@@ -152,6 +152,7 @@ type Events interface {
 	ListEvents(storeID uuid.UUID) ([]EventResponse, error)
 	SnapshotForEvent(eventID uuid.UUID) (*EventSnapshot, error)
 	SnapshotVersion(eventID uuid.UUID) (string, error)
+	DropMethod(storeID uuid.UUID, method string) error
 }
 
 // CreateLocationRequest creates an outlet (address) or an event (dates); POS makes the code.

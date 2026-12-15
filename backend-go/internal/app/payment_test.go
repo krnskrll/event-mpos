@@ -33,7 +33,7 @@ func TestPayments(t *testing.T) {
 	if loc.PayElsewhere || strings.Join(loc.PaymentMethods, ",") != "CASH,CARD_EDC,QRIS_EDC" {
 		t.Fatalf("defaults %v %v", loc.PayElsewhere, loc.PaymentMethods)
 	}
-	for _, body := range []J{{"paymentMethods": []string{}}, {"paymentMethods": []string{"QRIS_DYNAMIC"}}, {"paymentMethods": []string{"CASH", "CASH"}}} {
+	for _, body := range []J{{"paymentMethods": []string{}}, {"paymentMethods": []string{"CASH", "CASH"}}} {
 		if rec := a.Back(http.MethodPut, path, body, bhoomyStore); rec.Code != http.StatusBadRequest {
 			t.Errorf("%v: %d, want 400", body, rec.Code)
 		}
@@ -53,7 +53,9 @@ func TestPayments(t *testing.T) {
 		return a.Orders.Submit(ev.ID, kasir.ID, orderiface.SubmitOrderRequest{IdempotencyKey: uuid.NewString(),
 			Customer: orderiface.CustomerInfo{Name: "C"}, Lines: []orderiface.OrderLineRequest{{ProductID: p.ID, Qty: 1}}, Payment: pay})
 	}
-	cash := func(n int64) *paymentiface.Request { return &paymentiface.Request{Method: paymentiface.Cash, CashReceived: &n} }
+	cash := func(n int64) *paymentiface.Request {
+		return &paymentiface.Request{Method: paymentiface.Cash, CashReceived: &n}
+	}
 	for name, pay := range map[string]*paymentiface.Request{
 		"cash short":        cash(99000),
 		"card without code": {Method: paymentiface.CardEDC, Reference: str("  ")},

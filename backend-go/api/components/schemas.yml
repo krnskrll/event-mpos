@@ -52,7 +52,7 @@ components:
         paymentMethods: { type: array, nullable: true, items: { $ref: '#/components/schemas/PaymentMethod' }, description: "at least one unless payElsewhere" }
     PaymentMethod:
       type: string
-      enum: [CASH, CARD_EDC, QRIS_EDC]
+      enum: [CASH, CARD_EDC, QRIS_EDC, QRIS_DYNAMIC]
     PaymentRequest:
       type: object
       required: [method]
@@ -60,6 +60,7 @@ components:
         method: { $ref: '#/components/schemas/PaymentMethod' }
         cashReceived: { type: integer, format: int64, nullable: true, description: "CASH: at least the total" }
         reference: { type: string, nullable: true, description: "CARD_EDC, QRIS_EDC: approval code from the machine's slip" }
+        paymentId: { type: string, format: uuid, nullable: true, description: "QRIS_DYNAMIC: the paid QR" }
     PaymentView:
       type: object
       required: [method, amount]
@@ -69,6 +70,43 @@ components:
         cashReceived: { type: integer, format: int64 }
         change: { type: integer, format: int64 }
         reference: { type: string }
+        issuer: { type: string, description: "QRIS_DYNAMIC: the customer's app or bank" }
+        paymentId: { type: string, format: uuid }
+    Qris:
+      type: object
+      required: [paymentId, status, amount, expiresAt]
+      properties:
+        paymentId: { type: string, format: uuid }
+        status: { type: string, enum: [PENDING, PAID, EXPIRED, CANCELLED] }
+        amount: { type: integer, format: int64 }
+        qrContent: { type: string, description: while PENDING }
+        expiresAt: { type: string, format: date-time }
+        orderId: { type: string, format: uuid }
+        reference: { type: string }
+        issuer: { type: string }
+        late: { type: boolean, description: "paid after the sale finished another way (QRIS terlambat)" }
+    Doku:
+      type: object
+      required: [status]
+      properties:
+        status: { type: string, enum: [NONE, PENDING, ACTIVE, REJECTED] }
+        note: { type: string }
+        merchantId: { type: string }
+        postalCode: { type: string }
+        whatsapp: { type: string }
+    DokuRequest:
+      type: object
+      required: [whatsapp]
+      properties:
+        whatsapp: { type: string }
+    DokuUpdate:
+      type: object
+      required: [status]
+      properties:
+        status: { type: string, enum: [NONE, PENDING, ACTIVE, REJECTED] }
+        merchantId: { type: string, nullable: true }
+        postalCode: { type: string, nullable: true }
+        note: { type: string, nullable: true }
     ChangeStatusRequest:
       type: object
       required: [status]
@@ -457,6 +495,16 @@ components:
               name: { type: string }
               total: { type: integer, format: int64 }
               methods: { type: object, additionalProperties: { type: integer, format: int64 } }
+        lateQris:
+          type: array
+          items:
+            type: object
+            required: [amount, paidAt, reference, staff]
+            properties:
+              amount: { type: integer, format: int64 }
+              paidAt: { type: string, format: date-time }
+              reference: { type: string }
+              staff: { type: string }
     Category:
       type: object
       required: [id, name, itemIds]

@@ -21,6 +21,7 @@ GET /api/backoffice/promotions/:id/emails/check
 GET /api/backoffice/receipt
 GET /api/backoffice/staff
 GET /api/backoffice/staff/:id
+GET /api/backoffice/store/doku
 GET /api/device
 GET /api/device/staff
 GET /api/health
@@ -29,6 +30,7 @@ GET /api/me/events/:eventId/snapshot
 GET /api/me/events/:eventId/snapshot/hash
 GET /api/me/events/:eventId/stock-levels
 GET /api/me/members/by-qr/:qrCode
+GET /api/me/payments/:paymentId
 GET /api/warehouse/events/:eventId/orders
 GET /media/:file
 GET /ws/events/:eventId/orders
@@ -44,12 +46,16 @@ POST /api/backoffice/locations/:id/pairing-code
 POST /api/backoffice/members/sync
 POST /api/backoffice/promotions
 POST /api/backoffice/staff
+POST /api/backoffice/store/doku-request
 POST /api/device/pair
 POST /api/me/events/:eventId/number-blocks
 POST /api/me/events/:eventId/orders
+POST /api/me/events/:eventId/payments/qris
 POST /api/me/events/:eventId/promotions/email-check
 POST /api/me/orders/:orderId/cancel
 POST /api/me/orders/:orderId/receipts
+POST /api/me/payments/:paymentId/cancel
+POST /api/payments/doku/qris/notify
 POST /api/warehouse/orders/:orderId/cancel
 PUT /api/backoffice/items/:id
 PUT /api/backoffice/locations/:id
@@ -59,3 +65,4 @@ PUT /api/backoffice/promotions/:id
 PUT /api/backoffice/promotions/:id/emails
 PUT /api/backoffice/receipt
 PUT /api/backoffice/staff/:id
+PUT /api/backoffice/store/doku

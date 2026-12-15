@@ -88,6 +88,96 @@ func (s *Service) Submit(eventID, staffID uuid.UUID, req iface.SubmitOrderReques
 		return nil, err
 	}
 
+	pr, err := s.price(eventID, req)
+	if err != nil {
+		return nil, err
+	}
+	drafts, subtotal, discount, total, email := pr.drafts, pr.subtotal, pr.discount, pr.total, pr.email
+	promoID, promoName := pr.promoID, pr.promoName
+	var payment *paymentiface.View
+	if req.Payment != nil {
+		if payment, err = paymentiface.Check(*req.Payment, total); err != nil {
+			return nil, err
+		}
+	}
+
+	dateKey := time.Now().In(s.jakarta).Format("20060102")
+
+	order := repository.Order{
+		EventID: eventID, StaffID: &staffID, IdempotencyKey: req.IdempotencyKey,
+		ReferenceID: "", CustomerName: strings.TrimSpace(req.Customer.Name), CustomerQr: req.Customer.QRCode,
+		CustomerEmail: email, CustomerTier: req.Customer.Tier, Subtotal: subtotal, Discount: discount, Total: total,
+		PromotionID: promoID, PromotionName: promoName, Status: iface.StatusNew,
+		DeviceID: req.DeviceID, ClientCreatedAt: req.ClientCreatedAt, LateSynced: lateSynced,
+		BhoomyPlaceID: req.StockPlaceID,
+	}
+	if !req.StockKnown && s.placeOf != nil {
+		order.BhoomyPlaceID = s.placeOf(eventID)
+	}
+
+	// 3+5+6) atomic tx: daily number → persist + audit
+	txErr := s.db.Transaction(func(tx *gorm.DB) error {
+		number, businessDate, err := s.orderNumber(tx, eventID, dateKey, req)
+		if err != nil {
+			return err
+		}
+		order.OrderNumber = number
+		order.ReferenceID = fmt.Sprintf("ORD-%s-%s-%03d", businessDate, ev.Code, number)
+		for _, d := range drafts {
+			order.Items = append(order.Items, repository.OrderItem{
+				ProductID: d.productID, VariantID: d.variantID, VariantName: d.variantName, BhoomyVariantID: d.bhoomyID,
+				SKU: d.sku, Name: d.name, UnitPrice: d.unitPrice, Qty: d.qty, LineTotal: d.lineTotal,
+			})
+		}
+		if err := tx.Create(&order).Error; err != nil {
+			return err
+		}
+		if payment != nil {
+			if err := s.payments.Record(tx, eventID, order.ID, staffID, *payment); err != nil {
+				return err
+			}
+		}
+		return s.audit.RecordOrderCreated(tx, eventID, order.ID, order.ReferenceID, &staffID, createdDetail(&order))
+	})
+	if txErr != nil {
+		// concurrent submit with the same idempotency key won the race — return its order
+		if errors.Is(txErr, gorm.ErrDuplicatedKey) {
+			if existing, e := s.findByIdempotencyKey(req.IdempotencyKey); e == nil && existing != nil {
+				return s.toConfirmation(existing, true)
+			}
+			// Otherwise the reference (event + date + number) is taken: a device reused a number.
+			return nil, common.NewAppError(http.StatusConflict, "Order number already used")
+		}
+		return nil, txErr
+	}
+
+	if s.broadcast != nil {
+		if view, err := s.toWarehouseView(&order); err == nil {
+			s.broadcast(eventID, *view)
+		}
+	}
+	return s.toConfirmation(&order, false)
+}
+
+type pricing struct {
+	drafts                    []draftItem
+	subtotal, discount, total decimal.Decimal
+	email                     *string
+	promoID                   *uuid.UUID
+	promoName                 *string
+}
+
+// Total prices an order request the way Submit will (QRIS Dinamis asks before the order exists).
+func (s *Service) Total(eventID uuid.UUID, req iface.SubmitOrderRequest) (decimal.Decimal, error) {
+	pr, err := s.price(eventID, req)
+	if err != nil {
+		return decimal.Zero, err
+	}
+	return pr.total, nil
+}
+
+// price builds the lines from the catalogue (server prices) and applies the best promotion.
+func (s *Service) price(eventID uuid.UUID, req iface.SubmitOrderRequest) (*pricing, error) {
 	// 2) build line items from the catalogue (server-authoritative prices)
 	var lines []iface.OrderLineRequest
 	for _, l := range req.Lines {
@@ -172,69 +262,7 @@ func (s *Service) Submit(eventID, staffID uuid.UUID, req iface.SubmitOrderReques
 		total = decimal.Zero
 	}
 	total = common.Rupiah(total)
-	var payment *paymentiface.View
-	if req.Payment != nil {
-		if payment, err = paymentiface.Check(*req.Payment, total); err != nil {
-			return nil, err
-		}
-	}
-
-	dateKey := time.Now().In(s.jakarta).Format("20060102")
-
-	order := repository.Order{
-		EventID: eventID, StaffID: &staffID, IdempotencyKey: req.IdempotencyKey,
-		ReferenceID: "", CustomerName: strings.TrimSpace(req.Customer.Name), CustomerQr: req.Customer.QRCode,
-		CustomerEmail: email, CustomerTier: req.Customer.Tier, Subtotal: subtotal, Discount: discount, Total: total,
-		PromotionID: promoID, PromotionName: promoName, Status: iface.StatusNew,
-		DeviceID: req.DeviceID, ClientCreatedAt: req.ClientCreatedAt, LateSynced: lateSynced,
-		BhoomyPlaceID: req.StockPlaceID,
-	}
-	if !req.StockKnown && s.placeOf != nil {
-		order.BhoomyPlaceID = s.placeOf(eventID)
-	}
-
-	// 3+5+6) atomic tx: daily number → persist + audit
-	txErr := s.db.Transaction(func(tx *gorm.DB) error {
-		number, businessDate, err := s.orderNumber(tx, eventID, dateKey, req)
-		if err != nil {
-			return err
-		}
-		order.OrderNumber = number
-		order.ReferenceID = fmt.Sprintf("ORD-%s-%s-%03d", businessDate, ev.Code, number)
-		for _, d := range drafts {
-			order.Items = append(order.Items, repository.OrderItem{
-				ProductID: d.productID, VariantID: d.variantID, VariantName: d.variantName, BhoomyVariantID: d.bhoomyID,
-				SKU: d.sku, Name: d.name, UnitPrice: d.unitPrice, Qty: d.qty, LineTotal: d.lineTotal,
-			})
-		}
-		if err := tx.Create(&order).Error; err != nil {
-			return err
-		}
-		if payment != nil {
-			if err := s.payments.Record(tx, eventID, order.ID, staffID, *payment); err != nil {
-				return err
-			}
-		}
-		return s.audit.RecordOrderCreated(tx, eventID, order.ID, order.ReferenceID, &staffID, createdDetail(&order))
-	})
-	if txErr != nil {
-		// concurrent submit with the same idempotency key won the race — return its order
-		if errors.Is(txErr, gorm.ErrDuplicatedKey) {
-			if existing, e := s.findByIdempotencyKey(req.IdempotencyKey); e == nil && existing != nil {
-				return s.toConfirmation(existing, true)
-			}
-			// Otherwise the reference (event + date + number) is taken: a device reused a number.
-			return nil, common.NewAppError(http.StatusConflict, "Order number already used")
-		}
-		return nil, txErr
-	}
-
-	if s.broadcast != nil {
-		if view, err := s.toWarehouseView(&order); err == nil {
-			s.broadcast(eventID, *view)
-		}
-	}
-	return s.toConfirmation(&order, false)
+	return &pricing{drafts: drafts, subtotal: subtotal, discount: discount, total: total, email: email, promoID: promoID, promoName: promoName}, nil
 }
 
 // ---- warehouse board ----

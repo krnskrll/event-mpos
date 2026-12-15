@@ -23,6 +23,16 @@ type Service struct {
 	db        *gorm.DB
 	providers iface.Providers
 	onClose   func(tx database.Tx, locationID uuid.UUID, closedAt time.Time) error
+	qrisReady func(storeID uuid.UUID) bool
+}
+
+// SetQrisReady tells whether a store may switch QRIS_DYNAMIC on (an active DOKU merchant).
+func (s *Service) SetQrisReady(fn func(storeID uuid.UUID) bool) { s.qrisReady = fn }
+
+// DropMethod switches a method off at every location of the store (QRIS Dinamis suspended).
+func (s *Service) DropMethod(storeID uuid.UUID, method string) error {
+	return s.db.Model(&repository.Event{}).Where("store_id = ? AND ? = ANY(payment_methods)", storeID, method).
+		Updates(map[string]any{"payment_methods": gorm.Expr("array_remove(payment_methods, ?)", method), "updated_at": time.Now().UTC()}).Error
 }
 
 var _ iface.Events = (*Service)(nil)
@@ -126,7 +136,7 @@ func (s *Service) UpdateEvent(storeID, id uuid.UUID, req iface.UpdateEventReques
 	if err := validateOutlet(e.Type, e.Address, e.EndDate); err != nil {
 		return nil, err
 	}
-	if err := validateMethods(e.PayElsewhere, e.PaymentMethods); err != nil {
+	if err := validateMethods(e.PayElsewhere, e.PaymentMethods, s.qrisReady != nil && s.qrisReady(storeID)); err != nil {
 		return nil, err
 	}
 	e.UpdatedAt = time.Now().UTC()
@@ -322,11 +332,14 @@ func validateOutlet(t iface.LocationType, address *string, endDate *common.Date)
 }
 
 // validateMethods: flow B needs at least one method, each one the app can take.
-func validateMethods(payElsewhere bool, methods []string) error {
+func validateMethods(payElsewhere bool, methods []string, qris bool) error {
 	seen := map[string]bool{}
 	for _, m := range methods {
-		if !paymentiface.IsAvailable(paymentiface.Method(m)) || seen[m] {
-			return common.NewAppError(http.StatusBadRequest, "paymentMethods: each must be one of CASH, CARD_EDC, QRIS_EDC, once")
+		if !paymentiface.IsMethod(paymentiface.Method(m)) || seen[m] {
+			return common.NewAppError(http.StatusBadRequest, "paymentMethods: each must be one of CASH, CARD_EDC, QRIS_EDC, QRIS_DYNAMIC, once")
+		}
+		if m == string(paymentiface.QrisDynamic) && !qris {
+			return common.NewAppError(http.StatusConflict, "paymentMethods: QRIS_DYNAMIC needs the store to be an active DOKU merchant")
 		}
 		seen[m] = true
 	}

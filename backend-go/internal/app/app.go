@@ -6,6 +6,7 @@ package app
 import (
 	"context"
 	"net/http"
+	"os"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -22,6 +23,7 @@ import (
 	eventiface "github.com/krnskrll/event-mpos/internal/event/iface"
 	eventsvc "github.com/krnskrll/event-mpos/internal/event/service"
 	"github.com/krnskrll/event-mpos/internal/integration/bhoomy"
+	"github.com/krnskrll/event-mpos/internal/integration/doku"
 	"github.com/krnskrll/event-mpos/internal/integration/membersrc"
 	mehandler "github.com/krnskrll/event-mpos/internal/me/handler"
 	memberhandler "github.com/krnskrll/event-mpos/internal/member/handler"
@@ -29,6 +31,8 @@ import (
 	orderhandler "github.com/krnskrll/event-mpos/internal/order/handler"
 	orderiface "github.com/krnskrll/event-mpos/internal/order/iface"
 	ordersvc "github.com/krnskrll/event-mpos/internal/order/service"
+	paymenthandler "github.com/krnskrll/event-mpos/internal/payment/handler"
+	paymentiface "github.com/krnskrll/event-mpos/internal/payment/iface"
 	paymentsvc "github.com/krnskrll/event-mpos/internal/payment/service"
 	"github.com/krnskrll/event-mpos/internal/platform/common"
 	"github.com/krnskrll/event-mpos/internal/platform/config"
@@ -62,6 +66,7 @@ type App struct {
 	Receipts        *receiptsvc.Service
 	ReceiptSettings *receiptsvc.Settings
 	Orders          *ordersvc.Service
+	Payments        *paymentsvc.Service
 	Reports         *reportsvc.Service
 	SyncConfig      *syncsvc.Service
 	Scheduler       *syncsvc.Scheduler
@@ -103,7 +108,20 @@ func New(cfg *config.Config, db *gorm.DB) (*App, error) {
 	a.MemberSync = membersrc.NewService(memberSource, db, a.Members, cfg.MemberRegionFilter)
 	a.Promotions = promotionsvc.NewService(db, a.Products, a.Events)
 	a.Audit = auditsvc.NewService(db, a.Staff)
-	a.Orders = ordersvc.NewService(db, a.Events, a.Products, a.Promotions, a.Audit, a.Staff, paymentsvc.NewService(db))
+	var qris paymentiface.QrisProvider
+	if cfg.DokuClientID != "" {
+		pem, err := os.ReadFile(cfg.DokuPrivateKeyFile)
+		if err != nil {
+			return nil, err
+		}
+		if qris, err = doku.New(cfg.DokuBaseURL, cfg.DokuClientID, cfg.DokuSecretKey, pem); err != nil {
+			return nil, err
+		}
+	}
+	a.Payments = paymentsvc.NewService(db, a.Events, qris)
+	a.Orders = ordersvc.NewService(db, a.Events, a.Products, a.Promotions, a.Audit, a.Staff, a.Payments)
+	a.Payments.SetOrders(a.Orders, func(id uuid.UUID) string { n, _ := a.Staff.NameOf(db, id); return n })
+	a.Events.SetQrisReady(a.Payments.QrisReady)
 	a.Receipts = receiptsvc.NewService(db, a.Orders, a.Audit)
 	// 6c: sales go to Bhoomy's stock; the app reads Bhoomy's numbers (30 s in memory).
 	a.StockReader = bhoomy.NewStockReader(a.Bhoomy, a.Catalog, a.Events, a.Products)
@@ -118,7 +136,7 @@ func New(cfg *config.Config, db *gorm.DB) (*App, error) {
 	})
 
 	// Reporting + the runtime-editable member sync schedule.
-	a.Reports = reportsvc.NewService(a.Events, a.Orders)
+	a.Reports = reportsvc.NewService(a.Events, a.Orders, a.Payments)
 	a.SyncConfig = syncsvc.NewService(db, cfg.MemberSyncCron)
 	if err := a.SyncConfig.SeedDefaults(); err != nil {
 		return nil, err
@@ -154,6 +172,7 @@ func (a *App) routes(cfg *config.Config) *gin.Engine {
 	receiptHandler := receipthandler.NewHandler(a.ReceiptSettings)
 	deviceHandler := devicehandler.NewHandler(a.Devices, a.Staff)
 	meHandler := mehandler.NewHandler(a.Events, a.Members, a.Orders, a.Receipts)
+	paymentHandler := paymenthandler.NewHandler(a.Payments)
 	meHandler.SetStockLevels(func(ctx context.Context, id uuid.UUID) (any, error) { return a.StockReader.Levels(ctx, id) })
 
 	gin.SetMode(gin.ReleaseMode)
@@ -173,6 +192,7 @@ func (a *App) routes(cfg *config.Config) *gin.Engine {
 	{
 		// Public
 		api.POST("/device/pair", common.RateLimit(10, time.Minute), deviceHandler.Pair)
+		api.POST("/payments/doku/qris/notify", common.RateLimit(120, time.Minute), paymentHandler.Notify)
 
 		// Cashier app on a paired device (Authorization: Device <token>; X-Staff-Id when acting for a person).
 		device := api.Group("")
@@ -191,6 +211,9 @@ func (a *App) routes(cfg *config.Config) *gin.Engine {
 		me.POST("/events/:eventId/promotions/email-check", promotionHandler.DeviceCheckEmail)
 		me.POST("/orders/:orderId/receipts", devicehandler.RequireStaff, meHandler.LogReceipt)
 		me.POST("/orders/:orderId/cancel", devicehandler.RequireStaff, warehouseOrderHandler.CashierCancel)
+		me.POST("/events/:eventId/payments/qris", devicehandler.RequireStaff, paymentHandler.CreateQris)
+		me.GET("/payments/:paymentId", paymentHandler.Qris)
+		me.POST("/payments/:paymentId/cancel", devicehandler.RequireStaff, paymentHandler.CancelQris)
 		// Pickup board: any staff on the location's devices.
 		board := scoped.Group("/warehouse")
 		board.GET("/events/:eventId/orders", warehouseOrderHandler.Orders)
@@ -232,6 +255,9 @@ func (a *App) routes(cfg *config.Config) *gin.Engine {
 		back.GET("/members/sync", memberSyncHandler.Status)
 		back.POST("/members/sync", memberSyncHandler.SyncNow)
 		back.PUT("/members/sync/schedule", memberSyncHandler.Schedule)
+		back.GET("/store/doku", paymentHandler.Doku)
+		back.POST("/store/doku-request", paymentHandler.RequestDoku)
+		back.PUT("/store/doku", paymentHandler.SetDoku)
 		back.GET("/receipt", receiptHandler.Get)
 		back.PUT("/receipt", receiptHandler.Save)
 		back.GET("/staff", staffHandler.List)

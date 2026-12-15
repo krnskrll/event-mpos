@@ -10,16 +10,18 @@ import (
 
 	eventiface "github.com/krnskrll/event-mpos/internal/event/iface"
 	orderiface "github.com/krnskrll/event-mpos/internal/order/iface"
+	paymentiface "github.com/krnskrll/event-mpos/internal/payment/iface"
 	"github.com/krnskrll/event-mpos/internal/report/iface"
 )
 
 type Service struct {
-	events eventiface.Events
-	orders orderiface.Orders
+	events   eventiface.Events
+	orders   orderiface.Orders
+	payments paymentiface.Payments
 }
 
-func NewService(events eventiface.Events, orders orderiface.Orders) *Service {
-	return &Service{events: events, orders: orders}
+func NewService(events eventiface.Events, orders orderiface.Orders, payments paymentiface.Payments) *Service {
+	return &Service{events: events, orders: orders, payments: payments}
 }
 
 // Day is midnight WIB of a YYYY-MM-DD date.
@@ -116,5 +118,8 @@ func (s *Service) Sales(locationID uuid.UUID, from, to time.Time, now time.Time)
 		r.Staff = append(r.Staff, *row)
 	}
 	sort.Slice(r.Staff, func(i, j int) bool { return r.Staff[i].Name < r.Staff[j].Name })
+	if r.LateQris, err = s.payments.LateQris(locationID, from, end); err != nil {
+		return nil, err
+	}
 	return r, nil
 }

@@ -42,6 +42,12 @@ type Config struct {
 	// POS photos: local folder and the public URL it is served under.
 	MediaDir     string
 	MediaBaseURL string
+
+	// DOKU SNAP (QRIS Dinamis); empty client id = not set up.
+	DokuBaseURL        string
+	DokuClientID       string
+	DokuSecretKey      string
+	DokuPrivateKeyFile string
 }
 
 // Load reads configuration from the environment, applying the same defaults as the Kotlin backend.
@@ -71,6 +77,10 @@ func Load() *Config {
 		BhoomySyncMinutes:  getint("BHOOMY_SYNC_MINUTES", 5),
 		MediaDir:           getenv("MEDIA_DIR", "./media"),
 		MediaBaseURL:       getenv("MEDIA_BASE_URL", "http://localhost:8080/media"),
+		DokuBaseURL:        getenv("DOKU_BASE_URL", "https://api-sandbox.doku.com"),
+		DokuClientID:       getenv("DOKU_CLIENT_ID", ""),
+		DokuSecretKey:      getenv("DOKU_SECRET_KEY", ""),
+		DokuPrivateKeyFile: getenv("DOKU_PRIVATE_KEY_FILE", ""),
 	}
 }
 
