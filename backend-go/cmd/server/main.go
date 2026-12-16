@@ -51,6 +51,8 @@ func main() {
 		go syncSales(syncCtx, a, 15*time.Second)
 	}
 
+	go sweepQris(syncCtx, a)
+
 	srv := &http.Server{Addr: ":" + cfg.Port, Handler: a.Router}
 	go func() {
 		log.Printf("listening on :%s", cfg.Port)
@@ -94,6 +96,20 @@ func syncCatalog(ctx context.Context, a *app.App, every time.Duration) {
 		case <-ctx.Done():
 			return
 		case <-t.C:
+		}
+	}
+}
+
+// sweepQris closes QRIS Dinamis QRs past their expiry every minute.
+func sweepQris(ctx context.Context, a *app.App) {
+	t := time.NewTicker(time.Minute)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+			a.Payments.Sweep(ctx)
 		}
 	}
 }

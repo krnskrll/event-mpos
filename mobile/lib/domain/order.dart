@@ -1,3 +1,5 @@
+import 'payment.dart';
+
 /// PENDING = confirmed on the device (final number, receipt printed) but not uploaded yet.
 enum OrderState { pending, confirmed, failed, cancelled }
 
@@ -20,6 +22,7 @@ class OrderRecord {
     this.subtotal,
     this.discount,
     this.promotionName,
+    this.payment,
   });
 
   final String key;
@@ -42,6 +45,7 @@ class OrderRecord {
   final double? subtotal;
   final double? discount;
   final String? promotionName;
+  final Payment? payment;
 
   int get itemCount => lines.fold(0, (sum, l) => sum + l.qty);
 }

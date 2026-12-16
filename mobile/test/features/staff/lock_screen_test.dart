@@ -76,7 +76,7 @@ void main() {
     await tester.tap(find.text('Budi Santoso'));
     await tester.pumpAndSettle();
     await enterPin(tester, '1234');
-    expect(find.text('Pickup'), findsOneWidget); // the shell's tabs
+    expect(find.text('Sell'), findsOneWidget); // the shell's tabs
 
     server.validToken = 'removed';
     server.routes.remove('api/device');

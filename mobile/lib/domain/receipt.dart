@@ -1,4 +1,5 @@
 import '../core/format/money.dart';
+import 'payment.dart';
 
 class ReceiptLine {
   const ReceiptLine(this.name, this.qty, this.lineTotal);
@@ -68,6 +69,7 @@ class ReceiptData {
     required this.total,
     required this.dateText,
     this.settings = const ReceiptSettings(),
+    this.payment,
   });
 
   final String store;
@@ -85,6 +87,9 @@ class ReceiptData {
   final double total;
   final String dateText;
   final ReceiptSettings settings;
+
+  /// Flow B: printed as LUNAS; null = order slip, paid at the cashier.
+  final Payment? payment;
 }
 
 /// Renders the order slip into 58 mm thermal lines (32 characters), whatever the printer: store and place
@@ -94,6 +99,9 @@ abstract final class ReceiptFormatter {
 
   /// First line of a cancelled order's stored receipt (also printed on any reprint).
   static const cancelled = '       *** CANCELLED ***';
+
+  /// First line of every reprint.
+  static const copy = '        *** SALINAN ***';
 
   static List<String> format(ReceiptData r) {
     final s = r.settings;
@@ -127,7 +135,18 @@ abstract final class ReceiptFormatter {
         _leftRight('Diskon${r.promotionName == null ? '' : ' (${r.promotionName})'}', '-${rupiah(r.discount)}'),
       _leftRight('TOTAL', rupiah(r.total)),
       _divider,
-      _center('Bayar di kasir dengan struk ini'),
+      ...switch (r.payment) {
+        null => [_center('Bayar di kasir dengan struk ini')],
+        final p => [
+          _center('** LUNAS **'),
+          _leftRight(p.method.receipt, rupiah(p.cashReceived ?? p.amount)),
+          if (p.method == PayMethod.cash) _leftRight('Kembalian', rupiah(p.change)),
+          if (p.reference != null)
+            p.method == PayMethod.qrisDynamic ? 'Ref DOKU ${p.reference}' : _leftRight('APPR CODE', p.reference!),
+          if (p.issuer != null) p.issuer!,
+          _divider,
+        ],
+      },
       if (s.note.trim().isNotEmpty) ..._wrap(s.note.trim()).map(_center),
       _center('Terima kasih'),
       '',

@@ -6,6 +6,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/shopspring/decimal"
 
+	paymentiface "github.com/krnskrll/event-mpos/internal/payment/iface"
 	"github.com/krnskrll/event-mpos/internal/platform/database"
 )
 
@@ -87,6 +88,8 @@ type SubmitOrderRequest struct {
 	// StockKnown is false for apps from before 6c: POS then uses the location's current link.
 	StockPlaceID *uuid.UUID `json:"stockPlaceId"`
 	StockKnown   bool       `json:"stockKnown"`
+	// Payment taken at the app (flow B); nil for flow A and apps from before payments.
+	Payment *paymentiface.Request `json:"payment"`
 }
 
 // ---- response DTOs ----
@@ -102,25 +105,26 @@ type OrderItemView struct {
 }
 
 type OrderConfirmation struct {
-	ID                 uuid.UUID       `json:"id"`
-	OrderNumber        int             `json:"orderNumber"`
-	OrderNumberDisplay string          `json:"orderNumberDisplay"`
-	ReferenceID        string          `json:"referenceId"`
-	Status             OrderStatus     `json:"status"`
-	EventCode          string          `json:"eventCode"`
-	EventName          string          `json:"eventName"`
-	CustomerName       string          `json:"customerName"`
-	CustomerTier       *string         `json:"customerTier,omitempty"`
-	Items              []OrderItemView `json:"items"`
-	Subtotal           decimal.Decimal `json:"subtotal"`
-	Discount           decimal.Decimal `json:"discount"`
-	Total              decimal.Decimal `json:"total"`
-	PromotionName      *string         `json:"promotionName,omitempty"`
-	CreatedAt          time.Time       `json:"createdAt"`
-	CashierNote        string          `json:"cashierNote"`
-	Duplicate          bool            `json:"duplicate"`
-	StockConflict      bool            `json:"stockConflict"`
-	LateSynced         bool            `json:"lateSynced"`
+	ID                 uuid.UUID          `json:"id"`
+	OrderNumber        int                `json:"orderNumber"`
+	OrderNumberDisplay string             `json:"orderNumberDisplay"`
+	ReferenceID        string             `json:"referenceId"`
+	Status             OrderStatus        `json:"status"`
+	EventCode          string             `json:"eventCode"`
+	EventName          string             `json:"eventName"`
+	CustomerName       string             `json:"customerName"`
+	CustomerTier       *string            `json:"customerTier,omitempty"`
+	Items              []OrderItemView    `json:"items"`
+	Subtotal           decimal.Decimal    `json:"subtotal"`
+	Discount           decimal.Decimal    `json:"discount"`
+	Total              decimal.Decimal    `json:"total"`
+	PromotionName      *string            `json:"promotionName,omitempty"`
+	CreatedAt          time.Time          `json:"createdAt"`
+	CashierNote        string             `json:"cashierNote"`
+	Duplicate          bool               `json:"duplicate"`
+	StockConflict      bool               `json:"stockConflict"`
+	LateSynced         bool               `json:"lateSynced"`
+	Payment            *paymentiface.View `json:"payment,omitempty"`
 }
 
 type OrderSummary struct {
@@ -182,6 +186,8 @@ type SoldOrder struct {
 	Discount    decimal.Decimal
 	LateSynced  bool
 	Items       []SoldItem
+	Method      paymentiface.Method // "" = paid elsewhere (flow A)
+	StaffName   string
 }
 
 type SoldItem struct {
@@ -228,6 +234,8 @@ type Sync interface {
 
 type Orders interface {
 	Submit(eventID, staffID uuid.UUID, req SubmitOrderRequest) (*OrderConfirmation, error)
+	// Total is what Submit would charge for req.
+	Total(eventID uuid.UUID, req SubmitOrderRequest) (decimal.Decimal, error)
 	IssueNumberBlock(eventID uuid.UUID, deviceID string) (*NumberBlockResponse, error)
 	// History is the orders a device sold at the location, newest first.
 	History(eventID uuid.UUID, deviceID string) ([]OrderSummary, error)

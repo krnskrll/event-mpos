@@ -108,6 +108,49 @@ paths:
         '401': { description: Unknown or removed device, content: { application/json: { schema: { $ref: '../components/schemas.yml#/components/schemas/ErrorResponse' } } } }
         '403': { description: Another location or staff not allowed, content: { application/json: { schema: { $ref: '../components/schemas.yml#/components/schemas/ErrorResponse' } } } }
         '404': { description: Not found, content: { application/json: { schema: { $ref: '../components/schemas.yml#/components/schemas/ErrorResponse' } } } }
+  /api/me/events/{eventId}/payments/qris:
+    parameters:
+      - { name: eventId, in: path, required: true, schema: { type: string } }
+    post:
+      tags: [me]
+      operationId: createQris
+      summary: "QRIS Dinamis: the order as it will be submitted; switches off any open QR for the same idempotency key and asks DOKU for a QR (10 minutes). Paid → the server saves the order"
+      security: [{ deviceToken: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '../components/schemas.yml#/components/schemas/SubmitOrderRequest' } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '../components/schemas.yml#/components/schemas/Qris' } } } }
+        '400': { description: Invalid request, content: { application/json: { schema: { $ref: '../components/schemas.yml#/components/schemas/ErrorResponse' } } } }
+        '401': { description: Unknown or removed device, content: { application/json: { schema: { $ref: '../components/schemas.yml#/components/schemas/ErrorResponse' } } } }
+        '403': { description: Another location or staff not allowed, content: { application/json: { schema: { $ref: '../components/schemas.yml#/components/schemas/ErrorResponse' } } } }
+        '409': { description: QRIS Dinamis not active for this store, content: { application/json: { schema: { $ref: '../components/schemas.yml#/components/schemas/ErrorResponse' } } } }
+        '502': { description: DOKU did not make the QR, content: { application/json: { schema: { $ref: '../components/schemas.yml#/components/schemas/ErrorResponse' } } } }
+        '503': { description: QRIS Dinamis not set up on this server, content: { application/json: { schema: { $ref: '../components/schemas.yml#/components/schemas/ErrorResponse' } } } }
+  /api/me/payments/{paymentId}:
+    parameters:
+      - { name: paymentId, in: path, required: true, schema: { type: string } }
+    get:
+      tags: [me]
+      operationId: getQris
+      summary: "A QR's status; while PENDING the server asks DOKU at most every 5 seconds. PAID carries the order id, or late: true when the sale already finished another way"
+      security: [{ deviceToken: [] }]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '../components/schemas.yml#/components/schemas/Qris' } } } }
+        '401': { description: Unknown or removed device, content: { application/json: { schema: { $ref: '../components/schemas.yml#/components/schemas/ErrorResponse' } } } }
+        '404': { description: Not found, content: { application/json: { schema: { $ref: '../components/schemas.yml#/components/schemas/ErrorResponse' } } } }
+  /api/me/payments/{paymentId}/cancel:
+    parameters:
+      - { name: paymentId, in: path, required: true, schema: { type: string } }
+    post:
+      tags: [me]
+      operationId: cancelQris
+      summary: "Ganti metode: DOKU switches the QR off; a payment that slipped in still counts"
+      security: [{ deviceToken: [] }]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '../components/schemas.yml#/components/schemas/Qris' } } } }
+        '401': { description: Unknown or removed device, content: { application/json: { schema: { $ref: '../components/schemas.yml#/components/schemas/ErrorResponse' } } } }
+        '404': { description: Not found, content: { application/json: { schema: { $ref: '../components/schemas.yml#/components/schemas/ErrorResponse' } } } }
   /api/me/orders/{orderId}/receipts:
     parameters:
       - { name: orderId, in: path, required: true, schema: { type: string } }

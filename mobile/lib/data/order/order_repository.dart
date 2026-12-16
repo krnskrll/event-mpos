@@ -11,6 +11,7 @@ import '../../core/network/api_client.dart';
 import '../../domain/cart.dart';
 import '../../domain/event.dart';
 import '../../domain/order.dart';
+import '../../domain/payment.dart';
 import '../../domain/receipt.dart';
 import '../product/product_repository.dart';
 import '../receipt/receipt_service.dart';
@@ -28,6 +29,17 @@ final orderRepositoryProvider = Provider(
   ),
 );
 
+/// A sale's key and final number, taken before payment so a QRIS Dynamic QR and its order share them.
+class SaleTicket {
+  const SaleTicket(this.key, this.number, this.businessDate, this.createdAt, this.place);
+
+  final String key;
+  final int number;
+  final String businessDate;
+  final DateTime createdAt;
+  final String? place;
+}
+
 class OrderRepository {
   OrderRepository(this._db, this._dio, this._numbers, this._uploader, this._receipts, this._products);
 
@@ -38,8 +50,33 @@ class OrderRepository {
   final ReceiptService _receipts;
   final ProductRepository _products;
 
-  /// Confirms the sale on the device, online or offline: final number from this device's block,
-  /// receipt stored and printed, upload queued as [staffId]. Returns the order key. Throws [NoOrderNumbers].
+  /// Takes this device's next number. Throws [NoOrderNumbers].
+  Future<SaleTicket> reserve(AssignedEvent event) async {
+    final (:number, :businessDate) = await _numbers.next(event.id);
+    // 6c: the sale keeps the place it sold from, even if it uploads after the location moves.
+    return SaleTicket(const Uuid().v4(), number, businessDate, DateTime.now(), await _products.stockPlace(event.id));
+  }
+
+  /// The order request for [cart] under [ticket], as the server takes it.
+  static Map<String, dynamic> request(SaleTicket ticket, Cart cart) => orderRequest(
+    key: ticket.key,
+    customerName: cart.buyer.name,
+    customerQr: cart.buyer.qrCode,
+    customerTier: cart.buyer.tier,
+    customerEmail: cart.emailPromotionIds.isEmpty ? null : cart.email,
+    lines: _lines(cart),
+    orderNumber: ticket.number,
+    createdAt: ticket.createdAt,
+    stockPlaceId: ticket.place,
+  );
+
+  static List<Map<String, dynamic>> _lines(Cart cart) => [
+    for (final MapEntry(:key, value: qty) in cart.items.entries)
+      {'productId': parseCartKey(key).productId, 'qty': qty, 'variantId': parseCartKey(key).variantId},
+  ];
+
+  /// Confirms the sale on the device, online or offline: final number from this device's block (or
+  /// [ticket]'s), receipt stored and printed, upload queued as [staffId]. Returns the order key.
   Future<String> confirm(
     AssignedEvent event,
     Cart cart,
@@ -48,20 +85,16 @@ class OrderRepository {
     required String staffName,
     required String storeName,
     ReceiptSettings receipt = const ReceiptSettings(),
+    Payment? payment,
+    SaleTicket? ticket,
   }) async {
     final customer = cart.buyer;
-    final (:number, :businessDate) = await _numbers.next(event.id);
+    final t = ticket ?? await reserve(event);
+    final (key, number, now, place) = (t.key, t.number, t.createdAt, t.place);
     final padded = number.toString().padLeft(3, '0');
     final display = '#$padded';
-    final reference = 'ORD-$businessDate-${event.code}-$padded';
-    final key = const Uuid().v4();
-    final now = DateTime.now();
-    // 6c: the sale keeps the place it sold from, even if it uploads after the location moves.
-    final place = await _products.stockPlace(event.id);
-    final lines = [
-      for (final MapEntry(:key, value: qty) in cart.items.entries)
-        {'productId': parseCartKey(key).productId, 'qty': qty, 'variantId': parseCartKey(key).variantId},
-    ];
+    final reference = 'ORD-${t.businessDate}-${event.code}-$padded';
+    final lines = _lines(cart);
 
     await _db
         .into(_db.pendingOrders)
@@ -85,6 +118,7 @@ class OrderRepository {
             staffId: Value(staffId),
             stockPlaceId: Value(place),
             customerEmail: Value(cart.emailPromotionIds.isEmpty ? null : cart.email),
+            paymentJson: Value(payment == null ? null : jsonEncode(payment.toJson())),
           ),
         );
     for (final line in lines) {
@@ -118,6 +152,7 @@ class OrderRepository {
         total: priced.total.toDouble(),
         dateText: '${_two(now.day)}/${_two(now.month)}/${now.year} ${_two(now.hour)}:${_two(now.minute)}',
         settings: receipt,
+        payment: payment,
       ),
     );
     return key;
@@ -190,6 +225,7 @@ class OrderRepository {
       subtotal: r.subtotal,
       discount: r.discount,
       promotionName: r.promotionName,
+      payment: r.paymentJson == null ? null : Payment.fromJson(jsonDecode(r.paymentJson!)),
     );
   }
 

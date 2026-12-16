@@ -6,19 +6,22 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/shopspring/decimal"
 
 	eventiface "github.com/krnskrll/event-mpos/internal/event/iface"
 	orderiface "github.com/krnskrll/event-mpos/internal/order/iface"
+	paymentiface "github.com/krnskrll/event-mpos/internal/payment/iface"
 	"github.com/krnskrll/event-mpos/internal/report/iface"
 )
 
 type Service struct {
-	events eventiface.Events
-	orders orderiface.Orders
+	events   eventiface.Events
+	orders   orderiface.Orders
+	payments paymentiface.Payments
 }
 
-func NewService(events eventiface.Events, orders orderiface.Orders) *Service {
-	return &Service{events: events, orders: orders}
+func NewService(events eventiface.Events, orders orderiface.Orders, payments paymentiface.Payments) *Service {
+	return &Service{events: events, orders: orders, payments: payments}
 }
 
 // Day is midnight WIB of a YYYY-MM-DD date.
@@ -51,7 +54,23 @@ func (s *Service) Sales(locationID uuid.UUID, from, to time.Time, now time.Time)
 	}
 	rows := map[key]*iface.SalesRow{}
 	promos := map[uuid.UUID]bool{}
+	methods := map[string]*iface.MethodRow{}
+	staff := map[string]*iface.StaffRow{}
 	for _, o := range orders {
+		m := string(o.Method)
+		if m == "" {
+			m = "ELSEWHERE"
+		}
+		if methods[m] == nil {
+			methods[m] = &iface.MethodRow{Method: m}
+		}
+		methods[m].Orders++
+		methods[m].Amount = methods[m].Amount.Add(o.Total)
+		if staff[o.StaffName] == nil {
+			staff[o.StaffName] = &iface.StaffRow{Name: o.StaffName, Methods: map[string]decimal.Decimal{}}
+		}
+		staff[o.StaffName].Total = staff[o.StaffName].Total.Add(o.Total)
+		staff[o.StaffName].Methods[m] = staff[o.StaffName].Methods[m].Add(o.Total)
 		if o.LateSynced {
 			r.LateSyncedOrders++
 		}
@@ -89,5 +108,18 @@ func (s *Service) Sales(locationID uuid.UUID, from, to time.Time, now time.Time)
 		return a.Name < b.Name
 	})
 	r.ProductCount, r.PromotionsUsed = len(items), len(promos)
+	r.Methods, r.Staff = []iface.MethodRow{}, []iface.StaffRow{}
+	for _, m := range []string{"CASH", "CARD_EDC", "QRIS_EDC", "QRIS_DYNAMIC", "ELSEWHERE"} {
+		if methods[m] != nil {
+			r.Methods = append(r.Methods, *methods[m])
+		}
+	}
+	for _, row := range staff {
+		r.Staff = append(r.Staff, *row)
+	}
+	sort.Slice(r.Staff, func(i, j int) bool { return r.Staff[i].Name < r.Staff[j].Name })
+	if r.LateQris, err = s.payments.LateQris(locationID, from, end); err != nil {
+		return nil, err
+	}
 	return r, nil
 }

@@ -77,6 +77,9 @@ type EventResponse struct {
 	EndDate   *common.Date `json:"endDate,omitempty"`
 	Status    EventStatus  `json:"status"`
 	ClosedAt  *time.Time   `json:"closedAt,omitempty"`
+	// Flow A (struk pesanan, pay at another cashier) when true; else flow B with these methods.
+	PayElsewhere   bool     `json:"payElsewhere"`
+	PaymentMethods []string `json:"paymentMethods"`
 }
 
 type CreateEventRequest struct {
@@ -89,10 +92,12 @@ type CreateEventRequest struct {
 }
 
 type UpdateEventRequest struct {
-	Name      *string      `json:"name"`
-	StartDate *common.Date `json:"startDate"`
-	EndDate   *common.Date `json:"endDate"`
-	Address   *string      `json:"address"`
+	Name           *string      `json:"name"`
+	StartDate      *common.Date `json:"startDate"`
+	EndDate        *common.Date `json:"endDate"`
+	Address        *string      `json:"address"`
+	PayElsewhere   *bool        `json:"payElsewhere"`
+	PaymentMethods *[]string    `json:"paymentMethods"`
 }
 
 type ChangeStatusRequest struct {
@@ -147,6 +152,7 @@ type Events interface {
 	ListEvents(storeID uuid.UUID) ([]EventResponse, error)
 	SnapshotForEvent(eventID uuid.UUID) (*EventSnapshot, error)
 	SnapshotVersion(eventID uuid.UUID) (string, error)
+	DropMethod(storeID uuid.UUID, method string) error
 }
 
 // CreateLocationRequest creates an outlet (address) or an event (dates); POS makes the code.

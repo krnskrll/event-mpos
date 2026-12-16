@@ -20,6 +20,16 @@ paths:
         '404': { description: Code not found or expired, content: { application/json: { schema: { $ref: '../components/schemas.yml#/components/schemas/ErrorResponse' } } } }
         '409': { description: Location closed, content: { application/json: { schema: { $ref: '../components/schemas.yml#/components/schemas/ErrorResponse' } } } }
         '429': { description: Too many attempts, content: { application/json: { schema: { $ref: '../components/schemas.yml#/components/schemas/ErrorResponse' } } } }
+  /api/payments/doku/qris/notify:
+    post:
+      tags: [device]
+      operationId: dokuQrisNotify
+      summary: "DOKU's QRIS payment message (public, 120 a minute). Only triggers a status query to DOKU, which decides"
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object } } }
+      responses:
+        '200': { description: Received, content: { application/json: { schema: { type: object } } } }
   /api/device:
     get:
       tags: [device]

@@ -5,6 +5,16 @@ AssignedEvent _event(String start, String end) =>
     AssignedEvent(id: 'e', code: 'EV', name: 'Fair', startDate: start, endDate: end, status: EventStatus.active);
 
 void main() {
+  test('flow and payment methods come from the location; older data means flow B with the default methods', () {
+    final old = AssignedEvent.fromJson({'id': 'e', 'name': 'Fair'});
+    expect(old.payElsewhere, isFalse);
+    expect(old.paymentMethods, ['CASH', 'CARD_EDC', 'QRIS_EDC']);
+    final slip = AssignedEvent.fromJson({...old.toJson(), 'payElsewhere': true, 'paymentMethods': <String>[]});
+    expect(slip.payElsewhere, isTrue);
+    expect(slip.paymentMethods, isEmpty);
+    expect(AssignedEvent.fromJson(slip.toJson()).payElsewhere, isTrue);
+  });
+
   test('date range collapses the shared month and year', () {
     expect(_event('2026-07-01', '2026-07-14').dateRange, '1 – 14 Jul 2026');
     expect(_event('2026-06-28', '2026-07-03').dateRange, '28 Jun – 3 Jul 2026');

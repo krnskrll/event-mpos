@@ -2,6 +2,8 @@ package iface
 
 import (
 	"github.com/google/uuid"
+
+	paymentiface "github.com/krnskrll/event-mpos/internal/payment/iface"
 	"github.com/shopspring/decimal"
 )
 
@@ -30,4 +32,22 @@ type SalesReport struct {
 	TotalRevenue     decimal.Decimal `json:"totalRevenue"`
 	TotalDiscount    decimal.Decimal `json:"totalDiscount"`
 	Products         []SalesRow      `json:"products"`
+	Methods          []MethodRow     `json:"methods"`
+	Staff            []StaffRow      `json:"staff"`
+	// LateQris: QRIS Dinamis paid after the sale finished another way (information only).
+	LateQris []paymentiface.LateQris `json:"lateQris"`
+}
+
+// MethodRow is the sales of one payment method; ELSEWHERE = flow A (paid at another cashier).
+type MethodRow struct {
+	Method string          `json:"method"`
+	Orders int             `json:"orders"`
+	Amount decimal.Decimal `json:"amount"`
+}
+
+// StaffRow is one cashier's sales by method.
+type StaffRow struct {
+	Name    string                     `json:"name"`
+	Total   decimal.Decimal            `json:"total"`
+	Methods map[string]decimal.Decimal `json:"methods"`
 }

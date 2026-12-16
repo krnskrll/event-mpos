@@ -18,7 +18,7 @@ final ordersProvider = StreamProvider.autoDispose(
 
 const _filters = <(String, OrderState?)>[
   ('All', null),
-  ('Confirmed', OrderState.confirmed),
+  ('Finished', OrderState.confirmed),
   ('Sending', OrderState.pending),
   ('Failed', OrderState.failed),
   ('Cancelled', OrderState.cancelled),
@@ -27,7 +27,7 @@ const _filters = <(String, OrderState?)>[
 /// Status pill text and colours, shared by Orders and Home.
 ({String label, Color color, Color background}) orderBadge(OrderState state) => switch (state) {
   OrderState.pending => (label: 'Sending', color: Brand.infoInk, background: Brand.infoSoft),
-  OrderState.confirmed => (label: 'Confirmed', color: Brand.successInk, background: Brand.successSoft),
+  OrderState.confirmed => (label: 'Finished', color: Brand.successInk, background: Brand.successSoft),
   OrderState.failed => (label: 'Failed', color: Brand.errorInk, background: Brand.errorSoft),
   OrderState.cancelled => (label: 'Cancelled', color: Brand.slate, background: Brand.sunken),
 };

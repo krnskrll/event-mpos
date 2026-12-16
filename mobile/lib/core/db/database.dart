@@ -26,7 +26,7 @@ class AppDatabase extends _$AppDatabase {
     : super(executor ?? driftDatabase(name: 'mpos', native: const DriftNativeOptions(shareAcrossIsolates: true)));
 
   @override
-  int get schemaVersion => 6;
+  int get schemaVersion => 7;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -51,6 +51,7 @@ class AppDatabase extends _$AppDatabase {
         await m.addColumn(promotions, promotions.customers);
         await m.addColumn(pendingOrders, pendingOrders.customerEmail);
       }
+      if (from < 7) await m.addColumn(pendingOrders, pendingOrders.paymentJson);
     },
   );
 

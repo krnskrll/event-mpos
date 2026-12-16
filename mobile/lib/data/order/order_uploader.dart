@@ -13,6 +13,7 @@ import '../../core/format/money.dart';
 import '../../core/network/api_client.dart';
 import '../../core/network/device_interceptor.dart';
 import '../../core/notifications.dart';
+import '../../domain/payment.dart';
 import '../receipt/receipt_service.dart';
 
 final orderUploaderProvider = Provider(
@@ -20,6 +21,29 @@ final orderUploaderProvider = Provider(
 );
 
 const uploadTask = 'submit-orders';
+
+/// The order as the server takes it (upload, and the QRIS Dynamic request before it).
+Map<String, dynamic> orderRequest({
+  required String key,
+  required String customerName,
+  String? customerQr,
+  String? customerTier,
+  String? customerEmail,
+  required List lines,
+  int? orderNumber,
+  required DateTime createdAt,
+  String? stockPlaceId,
+  Payment? payment,
+}) => {
+  'idempotencyKey': key,
+  'customer': {'name': customerName, 'qrCode': customerQr, 'tier': customerTier, 'email': customerEmail},
+  'lines': lines,
+  'orderNumber': orderNumber,
+  'clientCreatedAt': createdAt.toUtc().toIso8601String(),
+  'stockPlaceId': stockPlaceId,
+  'stockKnown': true,
+  if (payment != null) 'payment': payment.toRequest(),
+};
 
 /// Uploads orders already confirmed on the device, oldest first. The idempotency key makes every
 /// retry duplicate-free. Outcome per order:
@@ -85,20 +109,18 @@ class OrderUploader {
     try {
       final res = await _dio.post(
         'api/me/events/${order.eventId}/orders',
-        data: {
-          'idempotencyKey': order.idempotencyKey,
-          'customer': {
-            'name': order.customerName,
-            'qrCode': order.customerQr,
-            'tier': order.customerTier,
-            'email': order.customerEmail,
-          },
-          'lines': jsonDecode(order.linesJson),
-          'orderNumber': order.orderNumber,
-          'clientCreatedAt': order.createdAt.toUtc().toIso8601String(),
-          'stockPlaceId': order.stockPlaceId,
-          'stockKnown': true,
-        },
+        data: orderRequest(
+          key: order.idempotencyKey,
+          customerName: order.customerName,
+          customerQr: order.customerQr,
+          customerTier: order.customerTier,
+          customerEmail: order.customerEmail,
+          lines: jsonDecode(order.linesJson),
+          orderNumber: order.orderNumber,
+          createdAt: order.createdAt,
+          stockPlaceId: order.stockPlaceId,
+          payment: order.paymentJson == null ? null : Payment.fromJson(jsonDecode(order.paymentJson!)),
+        ),
         // The order in this request is UPLOADING, so it counts; the server hears what is left after it.
         options: Options(
           headers: {staffHeader: ?order.staffId, pendingHeader: '${max(0, await _db.unsentOrderCount() - 1)}'},
